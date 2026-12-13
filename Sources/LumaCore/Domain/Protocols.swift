@@ -27,6 +27,8 @@ public protocol MusicPlayerControlling: AnyObject {
     var onStateUpdate: ((PlaybackState) -> Void)? { get set }
     var onLoadingChange: ((Bool) -> Void)? { get set }
 
+    func play()
+    func pause()
     func playPause()
     func nextTrack()
     func previousTrack()

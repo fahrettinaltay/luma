@@ -18,13 +18,19 @@ public final class NowPlayingCoordinator {
 
         center.playCommand.isEnabled = true
         center.playCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.engine?.playPause() }
+            Task { @MainActor in self?.engine?.play() }
             return .success
         }
 
         center.pauseCommand.isEnabled = true
         center.pauseCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.engine?.playPause() }
+            Task { @MainActor in self?.engine?.pause() }
+            return .success
+        }
+
+        center.stopCommand.isEnabled = true
+        center.stopCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.engine?.pause() }
             return .success
         }
 

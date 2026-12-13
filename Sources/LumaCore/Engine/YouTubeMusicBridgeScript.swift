@@ -142,9 +142,26 @@ public enum YouTubeMusicBridgeScript {
         });
       }
 
+      function bindMediaSessionHandlers() {
+        if (!navigator.mediaSession || !navigator.mediaSession.setActionHandler) return;
+        const handlers = {
+          play: () => window.__luma.play(),
+          pause: () => window.__luma.pause(),
+          nexttrack: () => window.__luma.next(),
+          previoustrack: () => window.__luma.previous(),
+          seekto: (details) => {
+            if (details && isFinite(details.seekTime)) window.__luma.seek(details.seekTime);
+          }
+        };
+        Object.keys(handlers).forEach((action) => {
+          try { navigator.mediaSession.setActionHandler(action, handlers[action]); } catch (_) {}
+        });
+      }
+
       setInterval(() => {
         injectStyles();
         attachVideoListeners();
+        bindMediaSessionHandlers();
         pushState(false);
       }, 500);
 
@@ -156,8 +173,35 @@ public enum YouTubeMusicBridgeScript {
         return false;
       }
 
+      let lastActionAt = {};
+      function canRunDebounced(name, minGapMs) {
+        const now = Date.now();
+        if (lastActionAt[name] && (now - lastActionAt[name]) < minGapMs) return false;
+        lastActionAt[name] = now;
+        return true;
+      }
+
       window.__luma = {
+        play: function() {
+          const v = getVideo();
+          if (v && !v.paused && !v.ended) return;
+          if (!clickFirst(['ytmusic-player-bar #play-pause-button', '.play-pause-button'])) {
+            if (v) v.play();
+          }
+          setTimeout(() => pushState(true), 30);
+          setTimeout(() => pushState(true), 220);
+        },
+        pause: function() {
+          const v = getVideo();
+          if (v && v.paused) return;
+          if (!clickFirst(['ytmusic-player-bar #play-pause-button', '.play-pause-button'])) {
+            if (v) v.pause();
+          }
+          setTimeout(() => pushState(true), 30);
+          setTimeout(() => pushState(true), 220);
+        },
         playPause: function() {
+          if (!canRunDebounced('playPause', 220)) return;
           if (!clickFirst(['ytmusic-player-bar #play-pause-button', '.play-pause-button'])) {
             const v = getVideo();
             if (v) { v.paused ? v.play() : v.pause(); }
@@ -166,11 +210,13 @@ public enum YouTubeMusicBridgeScript {
           setTimeout(() => pushState(true), 220);
         },
         next: function() {
+          if (!canRunDebounced('next', 280)) return;
           clickFirst(['ytmusic-player-bar .next-button', '.next-button']);
           setTimeout(() => pushState(true), 60);
           setTimeout(() => pushState(true), 320);
         },
         previous: function() {
+          if (!canRunDebounced('previous', 280)) return;
           clickFirst(['ytmusic-player-bar .previous-button', '.previous-button']);
           setTimeout(() => pushState(true), 60);
           setTimeout(() => pushState(true), 320);

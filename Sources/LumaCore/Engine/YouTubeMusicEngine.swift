@@ -48,6 +48,8 @@ public final class YouTubeMusicEngine: NSObject, MusicPlayerControlling, WKNavig
 
     // MARK: - MusicPlayerControlling
 
+    public func play() { eval("window.__luma && window.__luma.play();") }
+    public func pause() { eval("window.__luma && window.__luma.pause();") }
     public func playPause() { eval("window.__luma && window.__luma.playPause();") }
     public func nextTrack() { eval("window.__luma && window.__luma.next();") }
     public func previousTrack() { eval("window.__luma && window.__luma.previous();") }

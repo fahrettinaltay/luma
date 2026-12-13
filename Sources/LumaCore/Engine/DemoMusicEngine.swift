@@ -87,6 +87,18 @@ public final class DemoMusicEngine: MusicPlayerControlling {
 
     // MARK: - MusicPlayerControlling
 
+    public func play() {
+        if !state.isPlaying {
+            updateState(isPlaying: true)
+        }
+    }
+
+    public func pause() {
+        if state.isPlaying {
+            updateState(isPlaying: false)
+        }
+    }
+
     public func playPause() {
         updateState(isPlaying: !state.isPlaying)
     }

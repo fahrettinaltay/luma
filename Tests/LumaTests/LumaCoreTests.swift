@@ -251,6 +251,14 @@ struct PlayerViewModelTests {
         vm.playPause()
         #expect(vm.state.isPlaying == false)
 
+        // Idempotent explicit pause/play must never double-toggle AirPods/AVRCP commands
+        vm.pause()
+        #expect(vm.state.isPlaying == false)
+        vm.play()
+        #expect(vm.state.isPlaying == true)
+        vm.play()
+        #expect(vm.state.isPlaying == true)
+
         vm.nextTrack()
         #expect(vm.state.title == "Nightcall")
         #expect(vm.state.isPlaying == true)

@@ -103,6 +103,18 @@ public final class PlayerViewModel: ObservableObject {
 
     // MARK: - Playback Actions
 
+    public func play() {
+        optimisticPlayUntil = Date().addingTimeInterval(0.45)
+        mutateStateLocally(isPlaying: true)
+        engine.play()
+    }
+
+    public func pause() {
+        optimisticPlayUntil = Date().addingTimeInterval(0.45)
+        mutateStateLocally(isPlaying: false)
+        engine.pause()
+    }
+
     public func playPause() {
         optimisticPlayUntil = Date().addingTimeInterval(0.45)
         mutateStateLocally(isPlaying: !state.isPlaying)
