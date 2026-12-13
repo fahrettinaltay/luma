@@ -1,0 +1,226 @@
+import Foundation
+
+/// JavaScript bridge injected into `music.youtube.com` to observe live metadata/playback state
+/// and execute native player commands with minimal overhead.
+public enum YouTubeMusicBridgeScript {
+    public static let messageHandlerName = "lumaPlayer"
+
+    public static let source: String = #"""
+    (function() {
+      if (window.__lumaInstalled) return;
+      window.__lumaInstalled = true;
+
+      // Subtle native dark scrollbars & cleaner embedded layout
+      function injectStyles() {
+        if (document.getElementById('luma-injected-style')) return;
+        const style = document.createElement('style');
+        style.id = 'luma-injected-style';
+        style.textContent = `
+          ::-webkit-scrollbar { width: 6px; height: 6px; }
+          ::-webkit-scrollbar-track { background: transparent; }
+          ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 3px; }
+          ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
+          ytmusic-mealbar-promo-renderer,
+          tp-yt-paper-dialog ytm-upsell-dialog-renderer { display: none !important; }
+        `;
+        (document.head || document.documentElement).appendChild(style);
+      }
+      injectStyles();
+
+      function getVideo() {
+        return document.querySelector('video.video-stream') || document.querySelector('video');
+      }
+
+      function getText(selector) {
+        const el = document.querySelector(selector);
+        return el ? (el.textContent || '').trim() : '';
+      }
+
+      function readState() {
+        const video = getVideo();
+        const ms = (navigator.mediaSession && navigator.mediaSession.metadata) || null;
+
+        let title = (ms && ms.title) ? ms.title : getText('ytmusic-player-bar .title');
+        let artist = (ms && ms.artist) ? ms.artist : '';
+        let album = (ms && ms.album) ? ms.album : '';
+
+        if (!artist) {
+          const byline = document.querySelector('ytmusic-player-bar .byline');
+          if (byline) {
+            const firstLink = byline.querySelector('a');
+            artist = firstLink ? (firstLink.textContent || '').trim() : (byline.textContent || '').split('•')[0].trim();
+          }
+        }
+
+        let artworkURL = null;
+        if (ms && ms.artwork && ms.artwork.length > 0) {
+          artworkURL = ms.artwork[ms.artwork.length - 1].src || null;
+        }
+        if (!artworkURL) {
+          const img = document.querySelector('ytmusic-player-bar img.image');
+          if (img && img.src) artworkURL = img.src;
+        }
+
+        const isPlaying = video ? (!video.paused && !video.ended && video.readyState > 1) : false;
+        const currentTime = video && isFinite(video.currentTime) ? video.currentTime : 0;
+        const duration = video && isFinite(video.duration) ? video.duration : 0;
+        const volume = video && isFinite(video.volume) ? video.volume : 1;
+        const isMuted = video ? Boolean(video.muted) : false;
+
+        // Like state
+        const likeBtn = document.querySelector('ytmusic-player-bar ytmusic-like-button-renderer #button-shape-like button')
+          || document.querySelector('ytmusic-player-bar .like button');
+        const isLiked = likeBtn ? likeBtn.getAttribute('aria-pressed') === 'true' : false;
+
+        // Shuffle state
+        const shuffleBtn = document.querySelector('ytmusic-player-bar .shuffle button')
+          || document.querySelector('ytmusic-player-bar .shuffle');
+        const isShuffled = shuffleBtn
+          ? (shuffleBtn.getAttribute('aria-pressed') === 'true' || shuffleBtn.hasAttribute('active'))
+          : false;
+
+        // Repeat state
+        let repeatMode = 'off';
+        const repeatBtn = document.querySelector('ytmusic-player-bar .repeat button')
+          || document.querySelector('ytmusic-player-bar .repeat');
+        if (repeatBtn) {
+          const label = ((repeatBtn.getAttribute('aria-label') || '') + ' ' + (repeatBtn.getAttribute('title') || '')).toLowerCase();
+          const bar = document.querySelector('ytmusic-player-bar');
+          const attr = bar ? (bar.getAttribute('repeat-mode') || '').toUpperCase() : '';
+          if (attr === 'ONE' || label.includes('repeat one') || label.includes('tekrarla (1)')) {
+            repeatMode = 'one';
+          } else if (attr === 'ALL' || label.includes('repeat all') || label.includes('tümünü tekrarla')) {
+            repeatMode = 'all';
+          }
+        }
+
+        return {
+          title: title || '',
+          artist: artist || '',
+          album: album || '',
+          artworkURL: artworkURL,
+          isPlaying: isPlaying,
+          currentTime: currentTime,
+          duration: duration,
+          volume: volume,
+          isMuted: isMuted,
+          isLiked: isLiked,
+          isShuffled: isShuffled,
+          repeatMode: repeatMode
+        };
+      }
+
+      let lastSerialized = '';
+      function pushState(force) {
+        try {
+          const state = readState();
+          const serialized = JSON.stringify(state);
+          if (force || serialized !== lastSerialized) {
+            lastSerialized = serialized;
+            if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lumaPlayer) {
+              window.webkit.messageHandlers.lumaPlayer.postMessage(state);
+            }
+          }
+        } catch (_) {}
+      }
+
+      function attachVideoListeners() {
+        const video = getVideo();
+        if (!video || video.__lumaBound) return;
+        video.__lumaBound = true;
+        ['play', 'pause', 'ended', 'loadedmetadata', 'volumechange', 'seeked'].forEach(evt => {
+          video.addEventListener(evt, () => pushState(true), { passive: true });
+        });
+      }
+
+      setInterval(() => {
+        injectStyles();
+        attachVideoListeners();
+        pushState(false);
+      }, 500);
+
+      function clickFirst(selectors) {
+        for (const sel of selectors) {
+          const el = document.querySelector(sel);
+          if (el) { el.click(); return true; }
+        }
+        return false;
+      }
+
+      window.__luma = {
+        playPause: function() {
+          if (!clickFirst(['ytmusic-player-bar #play-pause-button', '.play-pause-button'])) {
+            const v = getVideo();
+            if (v) { v.paused ? v.play() : v.pause(); }
+          }
+          setTimeout(() => pushState(true), 80);
+        },
+        next: function() {
+          clickFirst(['ytmusic-player-bar .next-button', '.next-button']);
+          setTimeout(() => pushState(true), 150);
+        },
+        previous: function() {
+          clickFirst(['ytmusic-player-bar .previous-button', '.previous-button']);
+          setTimeout(() => pushState(true), 150);
+        },
+        seek: function(seconds) {
+          const v = getVideo();
+          if (v && isFinite(seconds)) {
+            v.currentTime = Math.max(0, Math.min(seconds, v.duration || seconds));
+            pushState(true);
+          }
+        },
+        setVolume: function(val) {
+          const v = getVideo();
+          if (v && isFinite(val)) {
+            const clamped = Math.max(0, Math.min(1, val));
+            v.volume = clamped;
+            v.muted = clamped === 0;
+            pushState(true);
+          }
+        },
+        toggleMute: function() {
+          const v = getVideo();
+          if (v) {
+            v.muted = !v.muted;
+            pushState(true);
+          }
+        },
+        toggleLike: function() {
+          clickFirst([
+            'ytmusic-player-bar ytmusic-like-button-renderer #button-shape-like button',
+            'ytmusic-player-bar .like button',
+            'ytmusic-player-bar .like'
+          ]);
+          setTimeout(() => pushState(true), 120);
+        },
+        toggleShuffle: function() {
+          clickFirst(['ytmusic-player-bar .shuffle button', 'ytmusic-player-bar .shuffle']);
+          setTimeout(() => pushState(true), 120);
+        },
+        cycleRepeat: function() {
+          clickFirst(['ytmusic-player-bar .repeat button', 'ytmusic-player-bar .repeat']);
+          setTimeout(() => pushState(true), 120);
+        },
+        focusSearch: function() {
+          const input = document.querySelector('ytmusic-search-box input');
+          if (input) {
+            input.click();
+            input.focus();
+          } else {
+            clickFirst(['ytmusic-search-box .search-icon', 'ytmusic-search-box']);
+          }
+        },
+        goHome: function() {
+          if (window.location.href.indexOf('music.youtube.com') === -1) {
+            window.location.href = 'https://music.youtube.com';
+          } else {
+            clickFirst(['ytmusic-nav-bar a.ytmusic-logo', 'a[href="/"]']);
+          }
+        }
+      };
+
+      pushState(true);
+    })();
+    """#
+}
