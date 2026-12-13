@@ -1,0 +1,326 @@
+import AppKit
+import SwiftUI
+
+/// Sleek Frosted Glass Mini-Player displaying dynamic album art, scrubbable timeline,
+/// transport controls, and volume slider.
+public struct MiniPlayerView: View {
+    @ObservedObject var viewModel: PlayerViewModel
+
+    public init(viewModel: PlayerViewModel) {
+        self.viewModel = viewModel
+    }
+
+    public var body: some View {
+        VStack(spacing: 16) {
+            artworkHero
+            trackInfoRow
+            progressSection
+            transportControls
+            volumeSection
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 10)
+        .padding(.bottom, 18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    // MARK: - Artwork Hero
+
+    private var artworkHero: some View {
+        ZStack {
+            if let image = viewModel.artworkImage {
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: 164, height: 164)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+                    )
+                    .shadow(color: viewModel.ambientColor.swiftUIColor.opacity(0.45), radius: 22, x: 0, y: 12)
+                    .shadow(color: Color.black.opacity(0.45), radius: 14, x: 0, y: 8)
+                    .scaleEffect(viewModel.state.isPlaying ? 1.0 : 0.94)
+                    .animation(.spring(response: 0.36, dampingFraction: 0.78), value: viewModel.state.isPlaying)
+            } else {
+                idleArtworkPlaceholder
+            }
+        }
+        .frame(height: 168)
+        .onTapGesture {
+            if !viewModel.state.hasTrack {
+                viewModel.viewMode = .browse
+            }
+        }
+    }
+
+    private var idleArtworkPlaceholder: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            viewModel.ambientColor.swiftUIColor.opacity(0.32),
+                            Color.white.opacity(0.06)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                )
+
+            VStack(spacing: 10) {
+                Image(systemName: "music.note.list")
+                    .font(.system(size: 38, weight: .light))
+                    .foregroundStyle(Color.white.opacity(0.82))
+
+                Button(action: { viewModel.viewMode = .browse }) {
+                    Text("Open YouTube Music")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Color.white.opacity(0.16)))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(width: 164, height: 164)
+        .shadow(color: Color.black.opacity(0.35), radius: 14, x: 0, y: 8)
+    }
+
+    // MARK: - Track Info
+
+    private var trackInfoRow: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(viewModel.state.hasTrack ? viewModel.state.title : "Not Playing")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                Text(subtitleText)
+                    .font(.system(size: 12.5, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(0.66))
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            Button(action: viewModel.toggleLike) {
+                Image(systemName: viewModel.state.isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(
+                        viewModel.state.isLiked
+                            ? viewModel.ambientColor.swiftUIColor
+                            : Color.white.opacity(0.68)
+                    )
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Color.white.opacity(0.08)))
+            }
+            .buttonStyle(.plain)
+            .help(viewModel.state.isLiked ? "Liked" : "Like song")
+            .disabled(!viewModel.state.hasTrack)
+            .opacity(viewModel.state.hasTrack ? 1 : 0.4)
+        }
+    }
+
+    private var subtitleText: String {
+        if !viewModel.state.hasTrack {
+            return "Sign in or pick a song in Browse"
+        }
+        if !viewModel.state.artist.isEmpty {
+            return viewModel.state.artist
+        }
+        return viewModel.state.album.isEmpty ? "YouTube Music" : viewModel.state.album
+    }
+
+    // MARK: - Progress Bar
+
+    private var progressSection: some View {
+        VStack(spacing: 5) {
+            InteractiveCapsuleSlider(
+                value: viewModel.displayedProgress,
+                accentColor: .white,
+                onEditingChanged: { fraction, finished in
+                    let target = fraction * viewModel.state.duration
+                    if finished {
+                        viewModel.commitScrubbing(to: target)
+                    } else {
+                        viewModel.beginScrubbing(at: target)
+                    }
+                }
+            )
+            .disabled(viewModel.state.duration <= 0)
+
+            HStack {
+                Text(TimeFormatting.format(viewModel.displayedCurrentTime))
+                Spacer()
+                Text(TimeFormatting.format(viewModel.state.duration))
+            }
+            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+            .foregroundStyle(Color.white.opacity(0.55))
+        }
+    }
+
+    // MARK: - Transport Controls
+
+    private var transportControls: some View {
+        HStack(spacing: 18) {
+            Button(action: viewModel.toggleShuffle) {
+                Image(systemName: "shuffle")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(
+                        viewModel.state.isShuffled
+                            ? viewModel.ambientColor.swiftUIColor
+                            : Color.white.opacity(0.62)
+                    )
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .help("Shuffle")
+
+            Button(action: viewModel.previousTrack) {
+                Image(systemName: "backward.fill")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .help("Previous Track")
+
+            Button(action: viewModel.playPause) {
+                ZStack {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 48, height: 48)
+                        .shadow(color: Color.black.opacity(0.32), radius: 10, x: 0, y: 4)
+
+                    Image(systemName: viewModel.state.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(Color.black.opacity(0.9))
+                        .offset(x: viewModel.state.isPlaying ? 0 : 1.5)
+                }
+            }
+            .buttonStyle(.plain)
+            .help(viewModel.state.isPlaying ? "Pause" : "Play")
+
+            Button(action: viewModel.nextTrack) {
+                Image(systemName: "forward.fill")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .help("Next Track")
+
+            Button(action: viewModel.cycleRepeat) {
+                Image(systemName: repeatSymbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(
+                        viewModel.state.repeatMode == .off
+                            ? Color.white.opacity(0.62)
+                            : viewModel.ambientColor.swiftUIColor
+                    )
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .help("Repeat")
+        }
+    }
+
+    private var repeatSymbol: String {
+        switch viewModel.state.repeatMode {
+        case .one: return "repeat.1"
+        case .all, .off: return "repeat"
+        }
+    }
+
+    // MARK: - Volume
+
+    private var volumeSection: some View {
+        HStack(spacing: 10) {
+            Button(action: viewModel.toggleMute) {
+                Image(systemName: volumeIcon)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.68))
+                    .frame(width: 18)
+            }
+            .buttonStyle(.plain)
+            .help(viewModel.state.isMuted ? "Unmute" : "Mute")
+
+            InteractiveCapsuleSlider(
+                value: viewModel.state.isMuted ? 0 : viewModel.state.volume,
+                accentColor: Color.white.opacity(0.86),
+                onEditingChanged: { fraction, _ in
+                    viewModel.setVolume(fraction)
+                }
+            )
+
+            Image(systemName: "speaker.wave.3.fill")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.45))
+                .frame(width: 16)
+        }
+    }
+
+    private var volumeIcon: String {
+        if viewModel.state.isMuted || viewModel.state.volume <= 0.01 {
+            return "speaker.slash.fill"
+        }
+        if viewModel.state.volume < 0.45 {
+            return "speaker.wave.1.fill"
+        }
+        return "speaker.wave.2.fill"
+    }
+}
+
+/// Custom thin macOS-style interactive scrub bar with smooth hover expansion.
+struct InteractiveCapsuleSlider: View {
+    let value: Double
+    let accentColor: Color
+    let onEditingChanged: (Double, Bool) -> Void
+
+    @State private var isHovering = false
+    @State private var isDragging = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let clamped = min(max(value, 0), 1)
+            let height: CGFloat = (isHovering || isDragging) ? 6 : 4
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.white.opacity(0.18))
+                    .frame(height: height)
+
+                Capsule()
+                    .fill(accentColor)
+                    .frame(width: max(0, geo.size.width * clamped), height: height)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.14), value: isHovering || isDragging)
+            .onHover { hovering in
+                isHovering = hovering
+            }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { gesture in
+                        isDragging = true
+                        let fraction = min(max(Double(gesture.location.x / max(geo.size.width, 1)), 0), 1)
+                        onEditingChanged(fraction, false)
+                    }
+                    .onEnded { gesture in
+                        isDragging = false
+                        let fraction = min(max(Double(gesture.location.x / max(geo.size.width, 1)), 0), 1)
+                        onEditingChanged(fraction, true)
+                    }
+            )
+        }
+        .frame(height: 16)
+    }
+}

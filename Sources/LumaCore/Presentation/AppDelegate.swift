@@ -1,0 +1,221 @@
+import AppKit
+import SwiftUI
+import WebKit
+
+/// Coordinates Luma's lifecycle, floating/anchored panel window, menu bar status item,
+/// and global outside-click dismissal.
+@MainActor
+public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private let viewModel: PlayerViewModel
+    private let preferences: PreferencesStoring
+    private let webView: WKWebView?
+    private let openOnLaunch: Bool
+
+    private var panel: LumaPanelWindow?
+    private var statusBarController: StatusBarController?
+    private var globalClickMonitor: Any?
+
+    public init(
+        viewModel: PlayerViewModel,
+        preferences: PreferencesStoring,
+        webView: WKWebView?,
+        openOnLaunch: Bool = true
+    ) {
+        self.viewModel = viewModel
+        self.preferences = preferences
+        self.webView = webView
+        self.openOnLaunch = openOnLaunch
+        super.init()
+    }
+
+    public func applicationDidFinishLaunching(_ notification: Notification) {
+        setupPanel()
+        setupStatusBar()
+        bindViewModel()
+
+        if openOnLaunch {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                self?.showPanel()
+            }
+        }
+    }
+
+    public func applicationWillTerminate(_ notification: Notification) {
+        removeGlobalClickMonitor()
+    }
+
+    // MARK: - Setup
+
+    private func setupPanel() {
+        let initialSize = viewModel.viewMode.panelSize
+        let panel = LumaPanelWindow(contentRect: NSRect(origin: .zero, size: initialSize))
+        panel.delegate = self
+        panel.configurePinState(viewModel.isPinned)
+        panel.onEscapePressed = { [weak self] in
+            guard let self, !self.viewModel.isPinned else { return }
+            self.hidePanel()
+        }
+
+        let rootView = LumaPopoverView(viewModel: viewModel, webView: webView)
+        let hostingView = NSHostingView(rootView: rootView)
+        hostingView.frame = NSRect(origin: .zero, size: initialSize)
+        hostingView.autoresizingMask = [.width, .height]
+        panel.contentView = hostingView
+
+        self.panel = panel
+    }
+
+    private func setupStatusBar() {
+        statusBarController = StatusBarController(
+            viewModel: viewModel,
+            onTogglePanel: { [weak self] in
+                self?.togglePanel()
+            },
+            onQuit: {
+                NSApp.terminate(nil)
+            }
+        )
+    }
+
+    private func bindViewModel() {
+        viewModel.onViewModeChanged = { [weak self] mode in
+            self?.resizePanel(for: mode, animated: true)
+        }
+
+        viewModel.onPinStateChanged = { [weak self] pinned in
+            guard let self else { return }
+            self.panel?.configurePinState(pinned)
+            if pinned {
+                self.removeGlobalClickMonitor()
+                if let frame = self.panel?.frame {
+                    self.preferences.lastFloatingOrigin = frame.origin
+                }
+            } else if self.panel?.isVisible == true {
+                self.installGlobalClickMonitor()
+            }
+        }
+
+        viewModel.onMenuBarDisplayChanged = { [weak self] in
+            self?.statusBarController?.updateAppearance()
+        }
+
+        viewModel.onQuitRequested = {
+            NSApp.terminate(nil)
+        }
+    }
+
+    // MARK: - Panel Visibility & Positioning
+
+    public func togglePanel() {
+        guard let panel else { return }
+        if panel.isVisible {
+            hidePanel()
+        } else {
+            showPanel()
+        }
+    }
+
+    public func showPanel() {
+        guard let panel else { return }
+        let targetFrame = computeInitialFrame(for: viewModel.viewMode.panelSize)
+        panel.setFrame(targetFrame, display: true)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+
+        if !viewModel.isPinned {
+            installGlobalClickMonitor()
+        }
+    }
+
+    public func hidePanel() {
+        panel?.orderOut(nil)
+        removeGlobalClickMonitor()
+    }
+
+    private func resizePanel(for mode: PlayerViewMode, animated: Bool) {
+        guard let panel else { return }
+        let targetSize = mode.panelSize
+        let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let visibleFrame = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+
+        let targetFrame: CGRect
+        if !viewModel.isPinned, let anchor = statusBarController?.anchorRectInScreen {
+            targetFrame = PanelGeometry.anchoredFrame(
+                size: targetSize,
+                under: anchor,
+                visibleFrame: visibleFrame
+            )
+        } else {
+            targetFrame = PanelGeometry.resizedPreservingTopEdge(
+                currentFrame: panel.frame,
+                newSize: targetSize,
+                visibleFrame: visibleFrame
+            )
+        }
+
+        panel.morphFrame(to: targetFrame, animated: animated)
+    }
+
+    private func computeInitialFrame(for size: CGSize) -> CGRect {
+        let anchor = statusBarController?.anchorRectInScreen
+        let targetScreen = anchor.flatMap { rect in
+            NSScreen.screens.first { $0.frame.intersects(rect) }
+        } ?? NSScreen.main ?? NSScreen.screens.first
+        let visibleFrame = targetScreen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+
+        if viewModel.isPinned, let savedOrigin = preferences.lastFloatingOrigin {
+            return PanelGeometry.clamp(
+                frame: CGRect(origin: savedOrigin, size: size),
+                within: visibleFrame
+            )
+        }
+
+        if let anchor {
+            return PanelGeometry.anchoredFrame(
+                size: size,
+                under: anchor,
+                visibleFrame: visibleFrame
+            )
+        }
+
+        return CGRect(
+            x: visibleFrame.maxX - size.width - 16,
+            y: visibleFrame.maxY - size.height - 16,
+            width: size.width,
+            height: size.height
+        )
+    }
+
+    // MARK: - NSWindowDelegate
+
+    public func windowDidMove(_ notification: Notification) {
+        guard viewModel.isPinned, let origin = panel?.frame.origin else { return }
+        preferences.lastFloatingOrigin = origin
+    }
+
+    // MARK: - Outside Click Dismissal
+
+    private func installGlobalClickMonitor() {
+        removeGlobalClickMonitor()
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, !self.viewModel.isPinned else { return }
+                let clickPoint = NSEvent.mouseLocation
+                if let panelFrame = self.panel?.frame, panelFrame.contains(clickPoint) {
+                    return
+                }
+                if let anchorRect = self.statusBarController?.anchorRectInScreen, anchorRect.contains(clickPoint) {
+                    return
+                }
+                self.hidePanel()
+            }
+        }
+    }
+
+    private func removeGlobalClickMonitor() {
+        if let monitor = globalClickMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalClickMonitor = nil
+        }
+    }
+}
