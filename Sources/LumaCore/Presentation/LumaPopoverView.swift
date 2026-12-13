@@ -185,6 +185,12 @@ public struct LumaPopoverView: View {
 
     private var moreMenu: some View {
         Menu {
+            Button(AppMetadata.brandTitle) {
+                NSWorkspace.shared.open(AppMetadata.githubRepoURL)
+            }
+
+            Divider()
+
             Button("YouTube Music Home") {
                 viewModel.openBrowseHome()
             }
@@ -197,6 +203,12 @@ public struct LumaPopoverView: View {
             Toggle("Show Song in Menu Bar", isOn: $viewModel.showTrackInMenuBar)
             Toggle("Pin Floating Mini-Player", isOn: $viewModel.isPinned)
             Toggle("Launch at Login", isOn: $viewModel.launchAtLogin)
+
+            Divider()
+
+            Button("☕ Buy Me a Coffee") {
+                NSWorkspace.shared.open(AppMetadata.buyMeACoffeeURL)
+            }
 
             Divider()
 

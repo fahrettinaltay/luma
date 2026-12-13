@@ -8,6 +8,7 @@
 [![Swift](https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white)](https://swift.org/)
 [![CI](https://github.com/fahrettinaltay/luma/actions/workflows/ci.yml/badge.svg)](https://github.com/fahrettinaltay/luma/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F43F5E.svg)](LICENSE)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/fahrettinaltay)
 
 **Luma** is a lightweight, native macOS menu bar player for **YouTube Music** built with Swift, AppKit, SwiftUI, and WebKit — zero Electron overhead, dynamic album-art frosted glass aesthetics, and full macOS hardware media integration.
 
@@ -98,6 +99,14 @@ swift test --enable-swift-testing --disable-xctest
 ./uninstall.sh          # Stops LaunchAgent and removes ~/Applications/Luma.app
 ./uninstall.sh --purge  # Also removes logs and saved preferences
 ```
+
+---
+
+## Support
+
+If **Luma** makes your daily music listening better and you'd like to support independent open-source macOS tools:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/☕%20Buy%20Me%20a%20Coffee-fahrettinaltay-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/fahrettinaltay)
 
 ---
 

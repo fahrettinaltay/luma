@@ -33,15 +33,31 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         setupStatusBar()
         bindViewModel()
 
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleScreenParametersChanged),
+            name: NSApplication.didChangeScreenParametersNotification,
+            object: nil
+        )
+
         if openOnLaunch {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-                self?.showPanel()
-            }
+            openOnLaunchWhenAnchorReady(attemptsRemaining: 6)
         }
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
         removeGlobalClickMonitor()
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    private func openOnLaunchWhenAnchorReady(attemptsRemaining: Int) {
+        if statusBarController?.anchorRectInScreen != nil || attemptsRemaining <= 0 {
+            showPanel()
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.openOnLaunchWhenAnchorReady(attemptsRemaining: attemptsRemaining - 1)
+        }
     }
 
     // MARK: - Setup
@@ -136,10 +152,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     private func resizePanel(for mode: PlayerViewMode, animated: Bool) {
         guard let panel else { return }
-        panel.configureMode(mode)
-        let targetSize = mode.panelSize
         let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
         let visibleFrame = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        panel.configureMode(mode, visibleFrame: visibleFrame)
+        let targetSize = mode.panelSize
 
         let targetFrame: CGRect
         if !viewModel.isPinned, let anchor = statusBarController?.anchorRectInScreen {
@@ -189,11 +205,30 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         )
     }
 
-    // MARK: - NSWindowDelegate
+    // MARK: - NSWindowDelegate & Screen Changes
+
+    public func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        let visibleFrame = (sender.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
+            ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        return PanelGeometry.clampResize(
+            size: frameSize,
+            mode: viewModel.viewMode,
+            visibleFrame: visibleFrame
+        )
+    }
 
     public func windowDidMove(_ notification: Notification) {
         guard viewModel.isPinned, let origin = panel?.frame.origin else { return }
         preferences.lastFloatingOrigin = origin
+    }
+
+    @objc private func handleScreenParametersChanged() {
+        guard let panel, panel.isVisible else { return }
+        let visibleFrame = (panel.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
+            ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        panel.configureMode(viewModel.viewMode, visibleFrame: visibleFrame)
+        let clamped = PanelGeometry.clamp(frame: panel.frame, within: visibleFrame)
+        panel.setFrame(clamped, display: true)
     }
 
     // MARK: - Outside Click Dismissal

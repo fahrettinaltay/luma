@@ -38,6 +38,47 @@ public enum PanelGeometry {
         )
     }
 
+    public static let browseMinSize = CGSize(width: 680, height: 520)
+
+    /// Clamps interactive window resizing so Browse mode never becomes razor-thin
+    /// or exceeds the active screen's usable bounds, while Mini mode remains fixed.
+    public static func clampResize(
+        size: CGSize,
+        mode: PlayerViewMode,
+        visibleFrame: CGRect,
+        margin: CGFloat = 10
+    ) -> CGSize {
+        switch mode {
+        case .mini:
+            return mode.panelSize
+        case .browse:
+            let maxWidth = max(browseMinSize.width, visibleFrame.width - margin * 2)
+            let maxHeight = max(browseMinSize.height, visibleFrame.height - margin * 2)
+            let minWidth = min(browseMinSize.width, maxWidth)
+            let minHeight = min(browseMinSize.height, maxHeight)
+            return CGSize(
+                width: min(max(size.width, minWidth), maxWidth),
+                height: min(max(size.height, minHeight), maxHeight)
+            )
+        }
+    }
+
+    /// Validates that a status-item screen rect has actually been placed by WindowServer
+    /// in the top menu bar rather than sitting uninitialized at `(0, 0)`.
+    public static func isValidMenuBarAnchor(_ rect: CGRect, screens: [CGRect]) -> Bool {
+        guard rect.width > 1, rect.height > 1 else { return false }
+        guard !(rect.origin.x == 0 && rect.origin.y == 0) else { return false }
+        if screens.isEmpty {
+            return rect.minY > 100
+        }
+        return screens.contains { screenFrame in
+            rect.midX >= screenFrame.minX - 4 &&
+            rect.midX <= screenFrame.maxX + 4 &&
+            rect.maxY >= screenFrame.maxY - 64 &&
+            rect.minY <= screenFrame.maxY + 4
+        }
+    }
+
     /// Clamps a frame inside the given visible screen bounds with an inset margin,
     /// shrinking gracefully if the requested size exceeds the screen's usable area.
     public static func clamp(
@@ -95,14 +136,28 @@ public final class LumaPanelWindow: NSPanel {
             : [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
     }
 
-    public func configureMode(_ mode: PlayerViewMode) {
+    public func configureMode(_ mode: PlayerViewMode, visibleFrame: CGRect? = nil) {
         switch mode {
         case .mini:
             styleMask.remove(.resizable)
             minSize = mode.panelSize
+            contentMinSize = mode.panelSize
+            maxSize = mode.panelSize
+            contentMaxSize = mode.panelSize
         case .browse:
             styleMask.insert(.resizable)
-            minSize = CGSize(width: 680, height: 520)
+            let screenBounds = visibleFrame
+                ?? screen?.visibleFrame
+                ?? NSScreen.main?.visibleFrame
+                ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+            let maxAllowed = CGSize(
+                width: max(PanelGeometry.browseMinSize.width, screenBounds.width - 20),
+                height: max(PanelGeometry.browseMinSize.height, screenBounds.height - 20)
+            )
+            minSize = PanelGeometry.browseMinSize
+            contentMinSize = PanelGeometry.browseMinSize
+            maxSize = maxAllowed
+            contentMaxSize = maxAllowed
         }
     }
 

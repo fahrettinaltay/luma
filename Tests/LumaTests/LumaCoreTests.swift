@@ -106,6 +106,41 @@ struct GeometryAndColorTests {
         #expect(fitted.height == 580)
     }
 
+    @Test("Prevents razor-thin Browse resizing and clamps oversized dimensions to screen")
+    func clampResizeEnforcesMinAndMaxBounds() {
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 875)
+
+        let tooThin = PanelGeometry.clampResize(
+            size: CGSize(width: 40, height: 120),
+            mode: .browse,
+            visibleFrame: screen
+        )
+        #expect(tooThin.width == PanelGeometry.browseMinSize.width)
+        #expect(tooThin.height == PanelGeometry.browseMinSize.height)
+
+        let tooLarge = PanelGeometry.clampResize(
+            size: CGSize(width: 2400, height: 1600),
+            mode: .browse,
+            visibleFrame: screen
+        )
+        #expect(tooLarge.width == screen.width - 20)
+        #expect(tooLarge.height == screen.height - 20)
+
+        let miniLocked = PanelGeometry.clampResize(
+            size: CGSize(width: 800, height: 800),
+            mode: .mini,
+            visibleFrame: screen
+        )
+        #expect(miniLocked == PlayerViewMode.mini.panelSize)
+    }
+
+    @Test("Rejects uninitialized (0, 0) status bar anchor rects on cold launch")
+    func validatesMenuBarAnchor() {
+        let primary = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        #expect(!PanelGeometry.isValidMenuBarAnchor(CGRect(x: 0, y: 0, width: 24, height: 24), screens: [primary]))
+        #expect(PanelGeometry.isValidMenuBarAnchor(CGRect(x: 1180, y: 952, width: 28, height: 24), screens: [primary]))
+    }
+
     @Test("Boosts dark or grayscale colors into pleasant ambient glow")
     func ambientColorBoost() {
         let gray = AmbientColor(red: 0.2, green: 0.2, blue: 0.2).boostedForAmbientGlow()

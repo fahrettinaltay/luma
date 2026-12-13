@@ -32,7 +32,12 @@ public final class StatusBarController: NSObject {
 
     public var anchorRectInScreen: CGRect? {
         guard let button = statusItem.button, let window = button.window else { return nil }
-        return window.convertToScreen(button.convert(button.bounds, to: nil))
+        let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let screenFrames = NSScreen.screens.map(\.frame)
+        guard PanelGeometry.isValidMenuBarAnchor(rect, screens: screenFrames) else {
+            return nil
+        }
+        return rect
     }
 
     public func updateAppearance() {
@@ -76,16 +81,20 @@ public final class StatusBarController: NSObject {
     private func showContextMenu() {
         let menu = NSMenu()
 
+        let brandItem = NSMenuItem(title: AppMetadata.brandTitle, action: #selector(handleOpenGitHub), keyEquivalent: "")
+        brandItem.target = self
+        menu.addItem(brandItem)
+
         if viewModel.state.hasTrack {
             let trackItem = NSMenuItem(
-                title: "\(viewModel.state.title) — \(viewModel.state.artist)",
+                title: "♫ \(viewModel.state.title) — \(viewModel.state.artist)",
                 action: nil,
                 keyEquivalent: ""
             )
             trackItem.isEnabled = false
             menu.addItem(trackItem)
-            menu.addItem(.separator())
         }
+        menu.addItem(.separator())
 
         let playTitle = viewModel.state.isPlaying ? "Pause" : "Play"
         let playItem = NSMenuItem(title: playTitle, action: #selector(handlePlayPause), keyEquivalent: "")
@@ -124,6 +133,12 @@ public final class StatusBarController: NSObject {
 
         menu.addItem(.separator())
 
+        let supportItem = NSMenuItem(title: "☕ Buy Me a Coffee", action: #selector(handleOpenSupport), keyEquivalent: "")
+        supportItem.target = self
+        menu.addItem(supportItem)
+
+        menu.addItem(.separator())
+
         let quitItem = NSMenuItem(title: "Quit Luma", action: #selector(handleQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -133,6 +148,8 @@ public final class StatusBarController: NSObject {
         statusItem.menu = nil
     }
 
+    @objc private func handleOpenGitHub() { NSWorkspace.shared.open(AppMetadata.githubRepoURL) }
+    @objc private func handleOpenSupport() { NSWorkspace.shared.open(AppMetadata.buyMeACoffeeURL) }
     @objc private func handlePlayPause() { viewModel.playPause() }
     @objc private func handleNext() { viewModel.nextTrack() }
     @objc private func handlePrevious() { viewModel.previousTrack() }
