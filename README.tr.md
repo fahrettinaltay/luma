@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="assets/icon.png" alt="Luma uygulama simgesi" width="76" />
+</p>
+
 # Luma
 
 <p align="left">

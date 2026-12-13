@@ -141,6 +141,22 @@ struct GeometryAndColorTests {
         #expect(PanelGeometry.isValidMenuBarAnchor(CGRect(x: 1180, y: 952, width: 28, height: 24), screens: [primary]))
     }
 
+    @Test("Compares semantic versions and parses GitHub release payloads accurately")
+    func semVerAndReleaseParsing() throws {
+        #expect(SemVer.isNewer("v1.0.1", than: "1.0.0"))
+        #expect(SemVer.isNewer("v1.10.0", than: "1.2.9"))
+        #expect(!SemVer.isNewer("v1.0.0", than: "1.0.0"))
+        #expect(!SemVer.isNewer("v0.9.9", than: "1.0.0"))
+
+        let json = """
+        {"tag_name":"v1.2.0","html_url":"https://github.com/fahrettinaltay/luma/releases/tag/v1.2.0","body":"Faster Browse resize"}
+        """.data(using: .utf8)!
+        let parsed = try #require(UpdateChecker.parseReleaseJSON(data: json, fallbackURL: AppMetadata.releasesPageURL))
+        #expect(parsed.tagName == "v1.2.0")
+        #expect(parsed.version == "1.2.0")
+        #expect(parsed.releaseNotes == "Faster Browse resize")
+    }
+
     @Test("Boosts dark or grayscale colors into pleasant ambient glow")
     func ambientColorBoost() {
         let gray = AmbientColor(red: 0.2, green: 0.2, blue: 0.2).boostedForAmbientGlow()

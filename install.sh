@@ -20,6 +20,9 @@ BUNDLE_STAGE="$SCRIPT_DIR/build/$APP_NAME.app"
 rm -rf "$BUNDLE_STAGE"
 mkdir -p "$BUNDLE_STAGE/Contents/MacOS" "$BUNDLE_STAGE/Contents/Resources"
 cp "$BIN_PATH" "$BUNDLE_STAGE/Contents/MacOS/$APP_NAME"
+if [[ -f "$SCRIPT_DIR/assets/AppIcon.icns" ]]; then
+  cp "$SCRIPT_DIR/assets/AppIcon.icns" "$BUNDLE_STAGE/Contents/Resources/AppIcon.icns"
+fi
 
 cat > "$BUNDLE_STAGE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -32,6 +35,8 @@ cat > "$BUNDLE_STAGE/Contents/Info.plist" <<EOF
     <string>$APP_NAME</string>
     <key>CFBundleExecutable</key>
     <string>$APP_NAME</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>$BUNDLE_ID</string>
     <key>CFBundleInfoDictionaryVersion</key>

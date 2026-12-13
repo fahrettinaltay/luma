@@ -133,6 +133,11 @@ public final class StatusBarController: NSObject {
 
         menu.addItem(.separator())
 
+        let updateTitle = viewModel.availableUpdate.map { "✨ Update Available (\($0.tagName))…" } ?? "Check for Updates…"
+        let updateItem = NSMenuItem(title: updateTitle, action: #selector(handleCheckUpdates), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
+
         let supportItem = NSMenuItem(title: "☕ Buy Me a Coffee", action: #selector(handleOpenSupport), keyEquivalent: "")
         supportItem.target = self
         menu.addItem(supportItem)
@@ -149,6 +154,7 @@ public final class StatusBarController: NSObject {
     }
 
     @objc private func handleOpenGitHub() { NSWorkspace.shared.open(AppMetadata.githubRepoURL) }
+    @objc private func handleCheckUpdates() { viewModel.checkForUpdates() }
     @objc private func handleOpenSupport() { NSWorkspace.shared.open(AppMetadata.buyMeACoffeeURL) }
     @objc private func handlePlayPause() { viewModel.playPause() }
     @objc private func handleNext() { viewModel.nextTrack() }

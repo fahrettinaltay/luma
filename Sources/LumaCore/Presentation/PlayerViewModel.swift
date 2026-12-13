@@ -38,11 +38,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var scrubTime: Double = 0
     @Published public private(set) var feedbackToast: String?
     @Published public private(set) var shufflePulseActive: Bool = false
+    @Published public private(set) var availableUpdate: ReleaseInfo?
 
     public var onViewModeChanged: ((PlayerViewMode) -> Void)?
     public var onPinStateChanged: ((Bool) -> Void)?
     public var onMenuBarDisplayChanged: (() -> Void)?
     public var onQuitRequested: (() -> Void)?
+    public var onCheckForUpdatesRequested: (() -> Void)?
 
     private let engine: MusicPlayerControlling
     private let preferences: PreferencesStoring
@@ -209,6 +211,14 @@ public final class PlayerViewModel: ObservableObject {
 
     public func requestQuit() {
         onQuitRequested?()
+    }
+
+    public func checkForUpdates() {
+        onCheckForUpdatesRequested?()
+    }
+
+    public func setAvailableUpdate(_ release: ReleaseInfo?) {
+        availableUpdate = release
     }
 
     // MARK: - State Handling
