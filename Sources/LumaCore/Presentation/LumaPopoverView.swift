@@ -13,16 +13,16 @@ public struct LumaPopoverView: View {
 
     public var body: some View {
         ZStack {
+            // Lightweight dark surface always underneath; frosted glass smoothly crossfades in Mini mode.
+            Color(red: 0.055, green: 0.06, blue: 0.075)
+                .ignoresSafeArea()
+
             if viewModel.viewMode == .mini {
                 AmbientGlassBackdrop(
                     accent: viewModel.ambientColor,
                     intensity: 1.0
                 )
-            } else {
-                // Lightweight solid dark backdrop in Browse mode avoids WindowServer live-blur
-                // recomputation behind the full-size WKWebView during interactive window resizing.
-                Color(red: 0.055, green: 0.06, blue: 0.075)
-                    .ignoresSafeArea()
+                .transition(.opacity)
             }
 
             VStack(spacing: 0) {
@@ -30,20 +30,24 @@ public struct LumaPopoverView: View {
 
                 ZStack {
                     if let webView {
-                        WebViewContainer(webView: webView, isVisible: viewModel.viewMode == .browse)
-                            .allowsHitTesting(viewModel.viewMode == .browse)
-                            .opacity(viewModel.viewMode == .browse ? 1 : 0)
+                        WebViewContainer(webView: webView, isVisible: viewModel.isWebSurfaceRevealed)
+                            .allowsHitTesting(viewModel.isWebSurfaceRevealed)
+                            .opacity(viewModel.isWebSurfaceRevealed ? 1 : 0)
+                            .animation(.easeOut(duration: 0.14), value: viewModel.isWebSurfaceRevealed)
                     } else if viewModel.viewMode == .browse {
                         demoBrowsePlaceholder
+                            .transition(.opacity)
                     }
 
                     if viewModel.viewMode == .mini {
                         MiniPlayerView(viewModel: viewModel)
+                            .transition(.opacity.combined(with: .scale(scale: 0.97)))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .animation(.easeOut(duration: 0.2), value: viewModel.viewMode)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -151,7 +155,9 @@ public struct LumaPopoverView: View {
     private func modePill(title: String, icon: String, mode: PlayerViewMode) -> some View {
         let selected = viewModel.viewMode == mode
         return Button {
-            viewModel.viewMode = mode
+            withAnimation(.easeOut(duration: 0.18)) {
+                viewModel.viewMode = mode
+            }
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: icon)

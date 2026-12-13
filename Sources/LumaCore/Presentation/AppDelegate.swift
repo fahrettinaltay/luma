@@ -15,6 +15,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private var panel: LumaPanelWindow?
     private var statusBarController: StatusBarController?
     private var globalClickMonitor: Any?
+    private var modeTransitionToken: Int = 0
 
     public init(
         viewModel: PlayerViewModel,
@@ -108,7 +109,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     private func bindViewModel() {
         viewModel.onViewModeChanged = { [weak self] mode in
-            self?.resizePanel(for: mode, animated: false)
+            self?.resizePanel(for: mode, animated: true)
         }
 
         viewModel.onPinStateChanged = { [weak self] pinned in
@@ -167,6 +168,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     private func resizePanel(for mode: PlayerViewMode, animated: Bool) {
         guard let panel else { return }
+        modeTransitionToken += 1
+        let token = modeTransitionToken
+
         let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
         let visibleFrame = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         panel.configureMode(mode, visibleFrame: visibleFrame)
@@ -187,7 +191,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             )
         }
 
-        panel.morphFrame(to: targetFrame, animated: animated)
+        // Keep WKWebView frozen & hidden during the 220ms window morph so WebKit performs
+        // zero intermediate reflows, then reveal the pre-sized desktop page smoothly on arrival.
+        panel.morphFrame(to: targetFrame, animated: animated, duration: 0.22) { [weak self] in
+            guard let self, self.modeTransitionToken == token else { return }
+            if mode == .browse {
+                self.viewModel.setWebSurfaceRevealed(true)
+            }
+        }
     }
 
     private func computeInitialFrame(for size: CGSize) -> CGRect {

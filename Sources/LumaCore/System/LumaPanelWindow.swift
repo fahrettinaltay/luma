@@ -173,16 +173,28 @@ public final class LumaPanelWindow: NSPanel {
         super.keyDown(with: event)
     }
 
-    public func morphFrame(to targetFrame: NSRect, animated: Bool) {
+    public func morphFrame(
+        to targetFrame: NSRect,
+        animated: Bool,
+        duration: TimeInterval = 0.22,
+        completion: (@MainActor () -> Void)? = nil
+    ) {
         if animated {
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.24
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = duration
                 ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
                 ctx.allowsImplicitAnimation = true
                 animator().setFrame(targetFrame, display: true)
-            }
+            }, completionHandler: {
+                if let completion {
+                    Task { @MainActor in
+                        completion()
+                    }
+                }
+            })
         } else {
             setFrame(targetFrame, display: true)
+            completion?()
         }
     }
 }
