@@ -59,6 +59,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
         let rootView = LumaPopoverView(viewModel: viewModel, webView: webView)
         let hostingView = NSHostingView(rootView: rootView)
+        hostingView.sizingOptions = []
         hostingView.frame = NSRect(origin: .zero, size: initialSize)
         hostingView.autoresizingMask = [.width, .height]
         panel.contentView = hostingView
@@ -80,7 +81,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     private func bindViewModel() {
         viewModel.onViewModeChanged = { [weak self] mode in
-            self?.resizePanel(for: mode, animated: true)
+            self?.resizePanel(for: mode, animated: false)
         }
 
         viewModel.onPinStateChanged = { [weak self] pinned in

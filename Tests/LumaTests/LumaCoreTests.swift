@@ -74,8 +74,8 @@ struct GeometryAndColorTests {
             visibleFrame: screen
         )
 
-        #expect(frame.width == 344)
-        #expect(frame.height == 420)
+        #expect(frame.width == 356)
+        #expect(frame.height == 456)
         #expect(frame.maxX <= screen.maxX - 10)
         #expect(frame.minX >= screen.minX + 10)
         #expect(frame.maxY <= screen.maxY - 10)

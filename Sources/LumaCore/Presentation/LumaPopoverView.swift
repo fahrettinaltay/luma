@@ -23,25 +23,21 @@ public struct LumaPopoverView: View {
 
                 ZStack {
                     if let webView {
-                        WebViewContainer(webView: webView)
-                            .frame(
-                                maxWidth: viewModel.viewMode == .browse ? .infinity : 1,
-                                maxHeight: viewModel.viewMode == .browse ? .infinity : 1
-                            )
-                            .opacity(viewModel.viewMode == .browse ? 1 : 0)
+                        WebViewContainer(webView: webView, isVisible: viewModel.viewMode == .browse)
                             .allowsHitTesting(viewModel.viewMode == .browse)
+                            .opacity(viewModel.viewMode == .browse ? 1 : 0)
                     } else if viewModel.viewMode == .browse {
                         demoBrowsePlaceholder
                     }
 
                     if viewModel.viewMode == .mini {
                         MiniPlayerView(viewModel: viewModel)
-                            .transition(.opacity)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -148,9 +144,7 @@ public struct LumaPopoverView: View {
     private func modePill(title: String, icon: String, mode: PlayerViewMode) -> some View {
         let selected = viewModel.viewMode == mode
         return Button {
-            withAnimation(.easeOut(duration: 0.18)) {
-                viewModel.viewMode = mode
-            }
+            viewModel.viewMode = mode
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: icon)

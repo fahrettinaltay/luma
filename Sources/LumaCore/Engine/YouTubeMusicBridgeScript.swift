@@ -162,15 +162,18 @@ public enum YouTubeMusicBridgeScript {
             const v = getVideo();
             if (v) { v.paused ? v.play() : v.pause(); }
           }
-          setTimeout(() => pushState(true), 80);
+          setTimeout(() => pushState(true), 30);
+          setTimeout(() => pushState(true), 220);
         },
         next: function() {
           clickFirst(['ytmusic-player-bar .next-button', '.next-button']);
-          setTimeout(() => pushState(true), 150);
+          setTimeout(() => pushState(true), 60);
+          setTimeout(() => pushState(true), 320);
         },
         previous: function() {
           clickFirst(['ytmusic-player-bar .previous-button', '.previous-button']);
-          setTimeout(() => pushState(true), 150);
+          setTimeout(() => pushState(true), 60);
+          setTimeout(() => pushState(true), 320);
         },
         seek: function(seconds) {
           const v = getVideo();
@@ -201,7 +204,8 @@ public enum YouTubeMusicBridgeScript {
             'ytmusic-player-bar .like button',
             'ytmusic-player-bar .like'
           ]);
-          setTimeout(() => pushState(true), 120);
+          setTimeout(() => pushState(true), 35);
+          setTimeout(() => pushState(true), 240);
         },
         toggleShuffle: function() {
           clickFirst([
@@ -211,11 +215,13 @@ public enum YouTubeMusicBridgeScript {
             'ytmusic-player-bar button[aria-label*="Shuffle" i]',
             'ytmusic-player-bar button[aria-label*="Karıştır" i]'
           ]);
-          setTimeout(() => pushState(true), 120);
+          setTimeout(() => pushState(true), 35);
+          setTimeout(() => pushState(true), 240);
         },
         cycleRepeat: function() {
           clickFirst(['ytmusic-player-bar .repeat button', 'ytmusic-player-bar .repeat']);
-          setTimeout(() => pushState(true), 120);
+          setTimeout(() => pushState(true), 35);
+          setTimeout(() => pushState(true), 240);
         },
         focusSearch: function() {
           const input = document.querySelector('ytmusic-search-box input');

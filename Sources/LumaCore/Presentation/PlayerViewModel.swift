@@ -53,6 +53,14 @@ public final class PlayerViewModel: ObservableObject {
     private var toastTask: Task<Void, Never>?
     private var lastLoadedArtworkURL: String?
 
+    /// Short optimistic lock timestamps so in-flight JS polls never flicker buttons back after a click.
+    private var optimisticPlayUntil: Date = .distantPast
+    private var optimisticLikeUntil: Date = .distantPast
+    private var optimisticRepeatUntil: Date = .distantPast
+    private var optimisticMuteUntil: Date = .distantPast
+    private var optimisticVolumeUntil: Date = .distantPast
+    private var optimisticSeekUntil: Date = .distantPast
+
     public init(
         engine: MusicPlayerControlling,
         preferences: PreferencesStoring,
@@ -93,18 +101,55 @@ public final class PlayerViewModel: ObservableObject {
 
     // MARK: - Playback Actions
 
-    public func playPause() { engine.playPause() }
-    public func nextTrack() { engine.nextTrack() }
-    public func previousTrack() { engine.previousTrack() }
-    public func toggleLike() { engine.toggleLike() }
+    public func playPause() {
+        optimisticPlayUntil = Date().addingTimeInterval(0.45)
+        mutateStateLocally(isPlaying: !state.isPlaying)
+        engine.playPause()
+    }
+
+    public func nextTrack() {
+        optimisticPlayUntil = .distantPast
+        optimisticSeekUntil = .distantPast
+        optimisticLikeUntil = .distantPast
+        engine.nextTrack()
+    }
+
+    public func previousTrack() {
+        optimisticPlayUntil = .distantPast
+        optimisticSeekUntil = .distantPast
+        optimisticLikeUntil = .distantPast
+        engine.previousTrack()
+    }
+
+    public func toggleLike() {
+        optimisticLikeUntil = Date().addingTimeInterval(0.45)
+        mutateStateLocally(isLiked: !state.isLiked)
+        engine.toggleLike()
+    }
 
     public func toggleShuffle() {
         engine.toggleShuffle()
         triggerShuffleFeedback()
     }
 
-    public func cycleRepeat() { engine.cycleRepeat() }
-    public func toggleMute() { engine.toggleMute() }
+    public func cycleRepeat() {
+        let nextMode: RepeatMode
+        switch state.repeatMode {
+        case .off: nextMode = .all
+        case .all: nextMode = .one
+        case .one: nextMode = .off
+        }
+        optimisticRepeatUntil = Date().addingTimeInterval(0.45)
+        mutateStateLocally(repeatMode: nextMode)
+        engine.cycleRepeat()
+    }
+
+    public func toggleMute() {
+        optimisticMuteUntil = Date().addingTimeInterval(0.45)
+        mutateStateLocally(isMuted: !state.isMuted)
+        engine.toggleMute()
+    }
+
     public func reloadWeb() { engine.reload() }
 
     private func triggerShuffleFeedback() {
@@ -113,7 +158,7 @@ public final class PlayerViewModel: ObservableObject {
         feedbackToast = "Queue Shuffled"
 
         toastTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            try? await Task.sleep(nanoseconds: 1_400_000_000)
             guard !Task.isCancelled else { return }
             self?.shufflePulseActive = false
             self?.feedbackToast = nil
@@ -122,6 +167,9 @@ public final class PlayerViewModel: ObservableObject {
 
     public func setVolume(_ volume: Double) {
         let clamped = min(max(volume, 0), 1)
+        optimisticVolumeUntil = Date().addingTimeInterval(0.45)
+        optimisticMuteUntil = Date().addingTimeInterval(0.45)
+        mutateStateLocally(volume: clamped, isMuted: clamped == 0)
         engine.setVolume(clamped)
     }
 
@@ -134,6 +182,8 @@ public final class PlayerViewModel: ObservableObject {
         let target = min(max(seconds, 0), state.duration)
         scrubTime = target
         isScrubbing = false
+        optimisticSeekUntil = Date().addingTimeInterval(0.45)
+        mutateStateLocally(currentTime: target)
         engine.seek(to: target)
     }
 
@@ -144,7 +194,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public func openBrowseSearch() {
         viewMode = .browse
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
             self?.engine.openSearch()
         }
     }
@@ -163,26 +213,73 @@ public final class PlayerViewModel: ObservableObject {
 
     // MARK: - State Handling
 
-    private func applyState(_ newState: PlaybackState) {
+    private func mutateStateLocally(
+        isPlaying: Bool? = nil,
+        currentTime: Double? = nil,
+        volume: Double? = nil,
+        isMuted: Bool? = nil,
+        isLiked: Bool? = nil,
+        repeatMode: RepeatMode? = nil
+    ) {
+        let updated = PlaybackState(
+            title: state.title,
+            artist: state.artist,
+            album: state.album,
+            artworkURL: state.artworkURL,
+            isPlaying: isPlaying ?? state.isPlaying,
+            currentTime: currentTime ?? state.currentTime,
+            duration: state.duration,
+            volume: volume ?? state.volume,
+            isMuted: isMuted ?? state.isMuted,
+            isLiked: isLiked ?? state.isLiked,
+            isShuffled: state.isShuffled,
+            repeatMode: repeatMode ?? state.repeatMode
+        )
+        let playingChanged = updated.isPlaying != state.isPlaying
+        state = updated
+        if playingChanged {
+            onMenuBarDisplayChanged?()
+        }
+        nowPlaying?.update(state: updated, artworkImage: artworkImage)
+    }
+
+    private func applyState(_ incoming: PlaybackState) {
+        let now = Date()
+        let trackChanged = incoming.title != state.title || incoming.artist != state.artist
+        let reconciled = PlaybackState(
+            title: incoming.title,
+            artist: incoming.artist,
+            album: incoming.album,
+            artworkURL: incoming.artworkURL,
+            isPlaying: (!trackChanged && now < optimisticPlayUntil) ? state.isPlaying : incoming.isPlaying,
+            currentTime: (!trackChanged && now < optimisticSeekUntil) ? state.currentTime : incoming.currentTime,
+            duration: incoming.duration,
+            volume: now < optimisticVolumeUntil ? state.volume : incoming.volume,
+            isMuted: now < optimisticMuteUntil ? state.isMuted : incoming.isMuted,
+            isLiked: (!trackChanged && now < optimisticLikeUntil) ? state.isLiked : incoming.isLiked,
+            isShuffled: incoming.isShuffled,
+            repeatMode: now < optimisticRepeatUntil ? state.repeatMode : incoming.repeatMode
+        )
+
         let previousTitle = state.title
         let previousArtist = state.artist
         let previousPlaying = state.isPlaying
         let previousArtwork = state.artworkURL
 
-        state = newState
+        state = reconciled
         if !isScrubbing {
-            scrubTime = newState.currentTime
+            scrubTime = reconciled.currentTime
         }
 
-        if newState.title != previousTitle || newState.artist != previousArtist || newState.isPlaying != previousPlaying {
+        if reconciled.title != previousTitle || reconciled.artist != previousArtist || reconciled.isPlaying != previousPlaying {
             onMenuBarDisplayChanged?()
         }
 
-        if newState.artworkURL != previousArtwork {
-            loadArtworkIfNeeded(urlString: newState.artworkURL)
+        if reconciled.artworkURL != previousArtwork {
+            loadArtworkIfNeeded(urlString: reconciled.artworkURL)
         }
 
-        nowPlaying?.update(state: newState, artworkImage: artworkImage)
+        nowPlaying?.update(state: reconciled, artworkImage: artworkImage)
     }
 
     private func loadArtworkIfNeeded(urlString: String?) {

@@ -28,7 +28,7 @@ public final class YouTubeMusicEngine: NSObject, MusicPlayerControlling, WKNavig
         config.mediaTypesRequiringUserActionForPlayback = []
         config.preferences.isElementFullscreenEnabled = true
 
-        let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 560), configuration: config)
+        let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 980, height: 632), configuration: config)
         webView.customUserAgent = Self.safariUserAgent
         webView.allowsBackForwardNavigationGestures = true
         webView.setValue(false, forKey: "drawsBackground")

@@ -7,7 +7,7 @@ public enum PlayerViewMode: String, Equatable, Sendable {
 
     public var panelSize: CGSize {
         switch self {
-        case .mini: return CGSize(width: 344, height: 420)
+        case .mini: return CGSize(width: 356, height: 456)
         case .browse: return CGSize(width: 980, height: 680)
         }
     }

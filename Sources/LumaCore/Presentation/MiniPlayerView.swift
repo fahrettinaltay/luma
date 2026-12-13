@@ -11,7 +11,7 @@ public struct MiniPlayerView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             artworkHero
             trackInfoRow
             progressSection
@@ -19,9 +19,9 @@ public struct MiniPlayerView: View {
             volumeSection
         }
         .padding(.horizontal, 22)
-        .padding(.top, 10)
+        .padding(.top, 8)
         .padding(.bottom, 18)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
     // MARK: - Artwork Hero
