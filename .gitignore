@@ -1,0 +1,15 @@
+# Swift Package Manager & build artifacts
+.build/
+.swiftpm/
+build/
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+
+# Compiled binaries & app bundles
+/Luma
+/Luma.app/
+
+# macOS & logs
+.DS_Store
+*.log
