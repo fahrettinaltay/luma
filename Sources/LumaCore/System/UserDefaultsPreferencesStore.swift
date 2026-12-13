@@ -1,0 +1,72 @@
+import CoreGraphics
+import Foundation
+
+/// Persists Luma preferences in `UserDefaults`.
+public final class UserDefaultsPreferencesStore: PreferencesStoring {
+    private enum Keys {
+        static let showTrackInMenuBar = "luma.showTrackInMenuBar"
+        static let isPinned = "luma.isPinned"
+        static let floatingOriginX = "luma.floatingOriginX"
+        static let floatingOriginY = "luma.floatingOriginY"
+        static let hasFloatingOrigin = "luma.hasFloatingOrigin"
+    }
+
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    public var showTrackInMenuBar: Bool {
+        get {
+            if defaults.object(forKey: Keys.showTrackInMenuBar) == nil {
+                return true
+            }
+            return defaults.bool(forKey: Keys.showTrackInMenuBar)
+        }
+        set {
+            defaults.set(newValue, forKey: Keys.showTrackInMenuBar)
+        }
+    }
+
+    public var isPinned: Bool {
+        get { defaults.bool(forKey: Keys.isPinned) }
+        set { defaults.set(newValue, forKey: Keys.isPinned) }
+    }
+
+    public var lastFloatingOrigin: CGPoint? {
+        get {
+            guard defaults.bool(forKey: Keys.hasFloatingOrigin) else { return nil }
+            return CGPoint(
+                x: defaults.double(forKey: Keys.floatingOriginX),
+                y: defaults.double(forKey: Keys.floatingOriginY)
+            )
+        }
+        set {
+            if let point = newValue {
+                defaults.set(Double(point.x), forKey: Keys.floatingOriginX)
+                defaults.set(Double(point.y), forKey: Keys.floatingOriginY)
+                defaults.set(true, forKey: Keys.hasFloatingOrigin)
+            } else {
+                defaults.set(false, forKey: Keys.hasFloatingOrigin)
+            }
+        }
+    }
+}
+
+/// In-memory preferences store used for deterministic unit testing and previews.
+public final class InMemoryPreferencesStore: PreferencesStoring {
+    public var showTrackInMenuBar: Bool
+    public var isPinned: Bool
+    public var lastFloatingOrigin: CGPoint?
+
+    public init(
+        showTrackInMenuBar: Bool = true,
+        isPinned: Bool = false,
+        lastFloatingOrigin: CGPoint? = nil
+    ) {
+        self.showTrackInMenuBar = showTrackInMenuBar
+        self.isPinned = isPinned
+        self.lastFloatingOrigin = lastFloatingOrigin
+    }
+}
