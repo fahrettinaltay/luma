@@ -173,7 +173,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
         let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
         let visibleFrame = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-        panel.configureMode(mode, visibleFrame: visibleFrame)
         let targetSize = mode.panelSize
 
         let targetFrame: CGRect
@@ -191,10 +190,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             )
         }
 
-        // Keep WKWebView frozen & hidden during the 220ms window morph so WebKit performs
-        // zero intermediate reflows, then reveal the pre-sized desktop page smoothly on arrival.
-        panel.morphFrame(to: targetFrame, animated: animated, duration: 0.22) { [weak self] in
+        // Unlock bounds BEFORE animating so AppKit doesn't synchronously snap the panel,
+        // then re-apply strict mode constraints and reveal WKWebView after the morph lands.
+        panel.unlockBoundsForMorph()
+        panel.morphFrame(to: targetFrame, animated: animated, duration: 0.28) { [weak self] in
             guard let self, self.modeTransitionToken == token else { return }
+            self.panel?.configureMode(mode, visibleFrame: visibleFrame)
             if mode == .browse {
                 self.viewModel.setWebSurfaceRevealed(true)
             }

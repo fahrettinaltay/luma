@@ -136,16 +136,31 @@ public final class LumaPanelWindow: NSPanel {
             : [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
     }
 
+    /// Relaxes size constraints before a programmatic frame morph so AppKit never
+    /// synchronously snaps the panel before the animation begins.
+    public func unlockBoundsForMorph() {
+        let minAllowed = CGSize(width: 200, height: 200)
+        let maxAllowed = CGSize(width: 10000, height: 10000)
+        minSize = minAllowed
+        contentMinSize = minAllowed
+        maxSize = maxAllowed
+        contentMaxSize = maxAllowed
+    }
+
     public func configureMode(_ mode: PlayerViewMode, visibleFrame: CGRect? = nil) {
         switch mode {
         case .mini:
-            styleMask.remove(.resizable)
+            if styleMask.contains(.resizable) {
+                styleMask.remove(.resizable)
+            }
             minSize = mode.panelSize
             contentMinSize = mode.panelSize
             maxSize = mode.panelSize
             contentMaxSize = mode.panelSize
         case .browse:
-            styleMask.insert(.resizable)
+            if !styleMask.contains(.resizable) {
+                styleMask.insert(.resizable)
+            }
             let screenBounds = visibleFrame
                 ?? screen?.visibleFrame
                 ?? NSScreen.main?.visibleFrame
@@ -176,13 +191,13 @@ public final class LumaPanelWindow: NSPanel {
     public func morphFrame(
         to targetFrame: NSRect,
         animated: Bool,
-        duration: TimeInterval = 0.22,
+        duration: TimeInterval = 0.28,
         completion: (@MainActor () -> Void)? = nil
     ) {
         if animated {
             NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = duration
-                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1.0, 0.3, 1.0)
                 ctx.allowsImplicitAnimation = true
                 animator().setFrame(targetFrame, display: true)
             }, completionHandler: {
