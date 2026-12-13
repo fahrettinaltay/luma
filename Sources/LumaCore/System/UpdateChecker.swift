@@ -2,18 +2,26 @@ import AppKit
 import Foundation
 import UserNotifications
 
-/// Parsed GitHub Release metadata for update checks.
+/// Parsed GitHub Release metadata for update checks and optional 1-click `.app.zip` self-updating.
 public struct ReleaseInfo: Equatable, Sendable {
     public let tagName: String
     public let version: String
     public let releaseURL: URL
     public let releaseNotes: String
+    public let zipAssetURL: URL?
 
-    public init(tagName: String, version: String, releaseURL: URL, releaseNotes: String = "") {
+    public init(
+        tagName: String,
+        version: String,
+        releaseURL: URL,
+        releaseNotes: String = "",
+        zipAssetURL: URL? = nil
+    ) {
         self.tagName = tagName
         self.version = version
         self.releaseURL = releaseURL
         self.releaseNotes = releaseNotes
+        self.zipAssetURL = zipAssetURL
     }
 }
 
@@ -47,10 +55,10 @@ public enum SemVer {
     }
 }
 
-/// Checks GitHub Releases for newer versions, posts native macOS notifications,
-/// and presents a clean update dialog from the menu bar.
+/// Checks GitHub Releases for newer versions, posts clickable foreground-capable macOS notifications,
+/// and supports 1-click download, atomic `.app` replacement, and automatic relaunch.
 @MainActor
-public final class UpdateChecker {
+public final class UpdateChecker: NSObject, UNUserNotificationCenterDelegate {
     public private(set) var availableUpdate: ReleaseInfo?
     public var onUpdateStateChanged: ((ReleaseInfo?) -> Void)?
 
@@ -61,6 +69,7 @@ public final class UpdateChecker {
     private let session: URLSession
     private let defaults: UserDefaults
     private var timer: Timer?
+    private var isInstallingUpdate = false
 
     private var notifiedKey: String { "\(appName.lowercased()).lastNotifiedReleaseTag" }
 
@@ -78,10 +87,15 @@ public final class UpdateChecker {
         self.releasesPageURL = releasesPageURL
         self.session = session
         self.defaults = defaults
+        super.init()
+
+        if Bundle.main.bundleIdentifier != nil {
+            UNUserNotificationCenter.current().delegate = self
+        }
     }
 
     public func startPeriodicChecks() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
             self?.checkForUpdates(userInitiated: false)
         }
         timer?.invalidate()
@@ -102,6 +116,7 @@ public final class UpdateChecker {
         var request = URLRequest(url: apiURL)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("\(appName)/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 12
 
         do {
@@ -111,9 +126,7 @@ public final class UpdateChecker {
             if http.statusCode == 404 {
                 availableUpdate = nil
                 onUpdateStateChanged?(nil)
-                if userInitiated {
-                    presentUpToDateAlert()
-                }
+                if userInitiated { presentUpToDateAlert() }
                 return
             }
 
@@ -125,9 +138,7 @@ public final class UpdateChecker {
             }
 
             guard let release = Self.parseReleaseJSON(data: data, fallbackURL: releasesPageURL) else {
-                if userInitiated {
-                    presentUpToDateAlert()
-                }
+                if userInitiated { presentUpToDateAlert() }
                 return
             }
 
@@ -142,9 +153,7 @@ public final class UpdateChecker {
             } else {
                 availableUpdate = nil
                 onUpdateStateChanged?(nil)
-                if userInitiated {
-                    presentUpToDateAlert()
-                }
+                if userInitiated { presentUpToDateAlert() }
             }
         } catch {
             if userInitiated {
@@ -162,12 +171,53 @@ public final class UpdateChecker {
         }
         let htmlURL = (json["html_url"] as? String).flatMap(URL.init(string:)) ?? fallbackURL
         let body = (json["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var zipAssetURL: URL?
+        if let assets = json["assets"] as? [[String: Any]] {
+            for asset in assets {
+                if let name = asset["name"] as? String,
+                   name.lowercased().hasSuffix(".zip"),
+                   let downloadStr = asset["browser_download_url"] as? String,
+                   let url = URL(string: downloadStr) {
+                    zipAssetURL = url
+                    break
+                }
+            }
+        }
+
         return ReleaseInfo(
             tagName: tag,
             version: SemVer.normalize(tag),
             releaseURL: htmlURL,
-            releaseNotes: body
+            releaseNotes: body,
+            zipAssetURL: zipAssetURL
         )
+    }
+
+    // MARK: - UNUserNotificationCenterDelegate
+
+    nonisolated public func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound])
+    }
+
+    nonisolated public func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            if let release = self.availableUpdate {
+                self.presentUpdateAvailableAlert(release)
+            } else {
+                self.checkForUpdates(userInitiated: true)
+            }
+        }
+        completionHandler()
     }
 
     // MARK: - Notifications & Alerts
@@ -182,7 +232,7 @@ public final class UpdateChecker {
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = "\(self.appName) \(release.tagName) Available"
-            content.body = "A new version of \(self.appName) is available on GitHub. Open the menu bar to update."
+            content.body = "Click to update \(self.appName) now or open Check for Updates in the menu bar."
             content.sound = .default
 
             let req = UNNotificationRequest(
@@ -201,18 +251,115 @@ public final class UpdateChecker {
         alert.messageText = "\(appName) \(release.tagName) is Available!"
         let notesPreview = release.releaseNotes.isEmpty
             ? "You are currently on v\(currentVersion). Update now to get the latest improvements."
-            : "Current version: v\(currentVersion)\n\n" + String(release.releaseNotes.prefix(320))
+            : "Current version: v\(currentVersion)\n\n" + String(release.releaseNotes.prefix(340))
         alert.informativeText = notesPreview
-        alert.addButton(withTitle: "Open GitHub Release")
-        alert.addButton(withTitle: "Copy Update Command")
-        alert.addButton(withTitle: "Later")
 
-        let response = alert.runModal()
-        if response == .alertFirstButtonReturn {
-            NSWorkspace.shared.open(release.releaseURL)
-        } else if response == .alertSecondButtonReturn {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString("git pull && ./install.sh", forType: .string)
+        let canSelfUpdate = release.zipAssetURL != nil && Bundle.main.bundlePath.hasSuffix(".app")
+        if canSelfUpdate {
+            alert.addButton(withTitle: "Update & Restart Now")
+            alert.addButton(withTitle: "Open GitHub Release")
+            alert.addButton(withTitle: "Later")
+
+            let response = alert.runModal()
+            if response == .alertFirstButtonReturn, let zipURL = release.zipAssetURL {
+                Task { await self.downloadAndInstallUpdate(from: zipURL, tag: release.tagName) }
+            } else if response == .alertSecondButtonReturn {
+                NSWorkspace.shared.open(release.releaseURL)
+            }
+        } else {
+            alert.addButton(withTitle: "Open GitHub Release")
+            alert.addButton(withTitle: "Copy Update Command")
+            alert.addButton(withTitle: "Later")
+
+            let response = alert.runModal()
+            if response == .alertFirstButtonReturn {
+                NSWorkspace.shared.open(release.releaseURL)
+            } else if response == .alertSecondButtonReturn {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString("git pull && ./install.sh", forType: .string)
+            }
+        }
+    }
+
+    private func downloadAndInstallUpdate(from zipURL: URL, tag: String) async {
+        guard !isInstallingUpdate else { return }
+        isInstallingUpdate = true
+        defer { isInstallingUpdate = false }
+
+        let targetAppPath = Bundle.main.bundlePath
+        guard targetAppPath.hasSuffix(".app") else {
+            NSWorkspace.shared.open(releasesPageURL)
+            return
+        }
+
+        let stagingRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(appName.lowercased())-update-\(UUID().uuidString)", isDirectory: true)
+        let zipDest = stagingRoot.appendingPathComponent("\(appName)-\(tag).zip")
+        let extractDir = stagingRoot.appendingPathComponent("extracted", isDirectory: true)
+
+        do {
+            try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
+
+            var req = URLRequest(url: zipURL)
+            req.setValue("\(appName)/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+            req.timeoutInterval = 60
+
+            let (tempFileURL, response) = try await session.download(for: req)
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                throw NSError(domain: "UpdateChecker", code: http.statusCode, userInfo: [
+                    NSLocalizedDescriptionKey: "Download failed with HTTP \(http.statusCode)."
+                ])
+            }
+            try FileManager.default.moveItem(at: tempFileURL, to: zipDest)
+
+            // Extract using macOS native ditto so code signatures & symlinks stay intact
+            let ditto = Process()
+            ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            ditto.arguments = ["-xk", zipDest.path, extractDir.path]
+            try ditto.run()
+            ditto.waitUntilExit()
+            guard ditto.terminationStatus == 0 else {
+                throw NSError(domain: "UpdateChecker", code: Int(ditto.terminationStatus), userInfo: [
+                    NSLocalizedDescriptionKey: "Failed to unpack the downloaded update archive."
+                ])
+            }
+
+            let expectedApp = extractDir.appendingPathComponent("\(appName).app")
+            guard FileManager.default.fileExists(atPath: expectedApp.path) else {
+                throw NSError(domain: "UpdateChecker", code: 2, userInfo: [
+                    NSLocalizedDescriptionKey: "Update archive did not contain \(appName).app."
+                ])
+            }
+
+            // Atomic swap & relaunch after current PID exits
+            let pid = ProcessInfo.processInfo.processIdentifier
+            let helperScript = stagingRoot.appendingPathComponent("apply_update.sh")
+            let scriptBody = """
+            #!/usr/bin/env bash
+            set -e
+            PID=\(pid)
+            SRC="\(expectedApp.path)"
+            DST="\(targetAppPath)"
+            STAGE="\(stagingRoot.path)"
+            while kill -0 "$PID" 2>/dev/null; do sleep 0.15; done
+            rm -rf "$DST"
+            mv "$SRC" "$DST"
+            xattr -dr com.apple.quarantine "$DST" 2>/dev/null || true
+            open -n "$DST"
+            rm -rf "$STAGE"
+            """
+            try scriptBody.write(to: helperScript, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helperScript.path)
+
+            let launcher = Process()
+            launcher.executableURL = URL(fileURLWithPath: "/bin/bash")
+            launcher.arguments = [helperScript.path]
+            try launcher.run()
+
+            NSApp.terminate(nil)
+        } catch {
+            try? FileManager.default.removeItem(at: stagingRoot)
+            presentErrorAlert(message: "Automatic update failed: \(error.localizedDescription)")
         }
     }
 

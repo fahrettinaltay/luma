@@ -1,8 +1,9 @@
 import SwiftUI
 import WebKit
 
-/// Hosts the persistent `WKWebView` at full desktop browse dimensions even while hidden in Mini mode,
-/// eliminating responsive layout reflows and lag when switching between Mini and Browse.
+/// Hosts the persistent `WKWebView` cleanly clipped below the top bar.
+/// Parks the webView at full desktop browse dimensions while hidden in Mini mode
+/// so switching to Browse never triggers a mobile-to-desktop reflow.
 public struct WebViewContainer: NSViewRepresentable {
     public let webView: WKWebView
     public let isVisible: Bool
@@ -32,6 +33,8 @@ public final class WebHostNSView: NSView {
         self.webView = webView
         super.init(frame: .zero)
         wantsLayer = true
+        clipsToBounds = true
+        layer?.masksToBounds = true
         layer?.backgroundColor = NSColor(calibratedWhite: 0.05, alpha: 1.0).cgColor
         attachWebView()
     }
@@ -56,13 +59,11 @@ public final class WebHostNSView: NSView {
         }
         webView.isHidden = !visible
         if visible {
-            webView.autoresizingMask = [.width, .height]
             syncVisibleFrame()
         } else {
-            if bounds.width > 100, bounds.height > 100 {
+            if bounds.width > 500, bounds.height > 400 {
                 lastBrowseSize = bounds.size
             }
-            webView.autoresizingMask = []
             if webView.frame.size != lastBrowseSize {
                 webView.frame = CGRect(origin: .zero, size: lastBrowseSize)
             }
@@ -71,14 +72,16 @@ public final class WebHostNSView: NSView {
 
     public override func layout() {
         super.layout()
-        if isWebVisible, bounds.width > 100, bounds.height > 100 {
-            lastBrowseSize = bounds.size
+        if isWebVisible {
+            syncVisibleFrame()
         }
     }
 
     private func syncVisibleFrame() {
         guard bounds.width > 100, bounds.height > 100 else { return }
-        lastBrowseSize = bounds.size
+        if bounds.width > 500, bounds.height > 400 {
+            lastBrowseSize = bounds.size
+        }
         if webView.frame != bounds {
             webView.frame = bounds
         }

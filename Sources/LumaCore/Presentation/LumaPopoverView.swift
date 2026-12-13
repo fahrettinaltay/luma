@@ -12,42 +12,41 @@ public struct LumaPopoverView: View {
     }
 
     public var body: some View {
-        ZStack {
-            // Lightweight dark surface always underneath; frosted glass smoothly crossfades in Mini mode.
-            Color(red: 0.055, green: 0.06, blue: 0.075)
-                .ignoresSafeArea()
+        let isMini = viewModel.viewMode == .mini
 
-            if viewModel.viewMode == .mini {
+        ZStack {
+            if isMini {
                 AmbientGlassBackdrop(
                     accent: viewModel.ambientColor,
                     intensity: 1.0
                 )
-                .transition(.opacity)
+            } else {
+                // Lightweight solid dark backdrop in Browse mode keeps resizing & tab switching instant.
+                Color(red: 0.055, green: 0.06, blue: 0.075)
+                    .ignoresSafeArea()
             }
 
             VStack(spacing: 0) {
                 topBar
+                    .zIndex(10)
 
                 ZStack {
                     if let webView {
-                        WebViewContainer(webView: webView, isVisible: viewModel.isWebSurfaceRevealed)
-                            .allowsHitTesting(viewModel.isWebSurfaceRevealed)
-                            .opacity(viewModel.isWebSurfaceRevealed ? 1 : 0)
-                            .animation(.easeOut(duration: 0.14), value: viewModel.isWebSurfaceRevealed)
-                    } else if viewModel.viewMode == .browse {
+                        WebViewContainer(webView: webView, isVisible: !isMini)
+                            .allowsHitTesting(!isMini)
+                            .opacity(isMini ? 0 : 1)
+                    } else if !isMini {
                         demoBrowsePlaceholder
-                            .transition(.opacity)
                     }
 
-                    if viewModel.viewMode == .mini {
+                    if isMini {
                         MiniPlayerView(viewModel: viewModel)
-                            .transition(.opacity.combined(with: .scale(scale: 0.97)))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
             }
         }
-        .animation(.easeOut(duration: 0.2), value: viewModel.viewMode)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)

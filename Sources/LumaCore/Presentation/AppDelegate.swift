@@ -15,7 +15,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private var panel: LumaPanelWindow?
     private var statusBarController: StatusBarController?
     private var globalClickMonitor: Any?
-    private var modeTransitionToken: Int = 0
 
     public init(
         viewModel: PlayerViewModel,
@@ -109,7 +108,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     private func bindViewModel() {
         viewModel.onViewModeChanged = { [weak self] mode in
-            self?.resizePanel(for: mode, animated: true)
+            self?.resizePanel(for: mode, animated: false)
         }
 
         viewModel.onPinStateChanged = { [weak self] pinned in
@@ -151,8 +150,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     public func showPanel() {
         guard let panel else { return }
-        let targetFrame = computeInitialFrame(for: viewModel.viewMode.panelSize)
+        let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let visibleFrame = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let targetSize = resolvedSize(for: viewModel.viewMode, visibleFrame: visibleFrame)
+        let targetFrame = computeInitialFrame(for: targetSize)
         panel.setFrame(targetFrame, display: true)
+        panel.configureMode(viewModel.viewMode, visibleFrame: visibleFrame)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
 
@@ -166,14 +169,21 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         removeGlobalClickMonitor()
     }
 
+    private func resolvedSize(for mode: PlayerViewMode, visibleFrame: CGRect) -> CGSize {
+        switch mode {
+        case .mini:
+            return mode.panelSize
+        case .browse:
+            let preferred = preferences.lastBrowseSize ?? mode.panelSize
+            return PanelGeometry.clampResize(size: preferred, mode: .browse, visibleFrame: visibleFrame)
+        }
+    }
+
     private func resizePanel(for mode: PlayerViewMode, animated: Bool) {
         guard let panel else { return }
-        modeTransitionToken += 1
-        let token = modeTransitionToken
-
         let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
         let visibleFrame = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-        let targetSize = mode.panelSize
+        let targetSize = resolvedSize(for: mode, visibleFrame: visibleFrame)
 
         let targetFrame: CGRect
         if !viewModel.isPinned, let anchor = statusBarController?.anchorRectInScreen {
@@ -190,16 +200,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             )
         }
 
-        // Unlock bounds BEFORE animating so AppKit doesn't synchronously snap the panel,
-        // then re-apply strict mode constraints and reveal WKWebView after the morph lands.
         panel.unlockBoundsForMorph()
-        panel.morphFrame(to: targetFrame, animated: animated, duration: 0.28) { [weak self] in
-            guard let self, self.modeTransitionToken == token else { return }
-            self.panel?.configureMode(mode, visibleFrame: visibleFrame)
-            if mode == .browse {
-                self.viewModel.setWebSurfaceRevealed(true)
-            }
-        }
+        panel.morphFrame(to: targetFrame, animated: animated)
+        panel.configureMode(mode, visibleFrame: visibleFrame)
+        panel.invalidateShadow()
     }
 
     private func computeInitialFrame(for size: CGSize) -> CGRect {
@@ -242,6 +246,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             mode: viewModel.viewMode,
             visibleFrame: visibleFrame
         )
+    }
+
+    public func windowDidResize(_ notification: Notification) {
+        guard viewModel.viewMode == .browse, let size = panel?.frame.size else { return }
+        guard size.width >= PanelGeometry.browseMinSize.width,
+              size.height >= PanelGeometry.browseMinSize.height
+        else { return }
+        preferences.lastBrowseSize = size
     }
 
     public func windowDidMove(_ notification: Notification) {

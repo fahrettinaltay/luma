@@ -9,6 +9,9 @@ public final class UserDefaultsPreferencesStore: PreferencesStoring {
         static let floatingOriginX = "luma.floatingOriginX"
         static let floatingOriginY = "luma.floatingOriginY"
         static let hasFloatingOrigin = "luma.hasFloatingOrigin"
+        static let browseWidth = "luma.browseWidth"
+        static let browseHeight = "luma.browseHeight"
+        static let hasBrowseSize = "luma.hasBrowseSize"
     }
 
     private let defaults: UserDefaults
@@ -53,6 +56,27 @@ public final class UserDefaultsPreferencesStore: PreferencesStoring {
             }
         }
     }
+
+    public var lastBrowseSize: CGSize? {
+        get {
+            guard defaults.bool(forKey: Keys.hasBrowseSize) else { return nil }
+            let w = defaults.double(forKey: Keys.browseWidth)
+            let h = defaults.double(forKey: Keys.browseHeight)
+            guard w >= Double(PanelGeometry.browseMinSize.width),
+                  h >= Double(PanelGeometry.browseMinSize.height)
+            else { return nil }
+            return CGSize(width: w, height: h)
+        }
+        set {
+            if let size = newValue {
+                defaults.set(Double(size.width), forKey: Keys.browseWidth)
+                defaults.set(Double(size.height), forKey: Keys.browseHeight)
+                defaults.set(true, forKey: Keys.hasBrowseSize)
+            } else {
+                defaults.set(false, forKey: Keys.hasBrowseSize)
+            }
+        }
+    }
 }
 
 /// In-memory preferences store used for deterministic unit testing and previews.
@@ -60,14 +84,17 @@ public final class InMemoryPreferencesStore: PreferencesStoring {
     public var showTrackInMenuBar: Bool
     public var isPinned: Bool
     public var lastFloatingOrigin: CGPoint?
+    public var lastBrowseSize: CGSize?
 
     public init(
         showTrackInMenuBar: Bool = true,
         isPinned: Bool = false,
-        lastFloatingOrigin: CGPoint? = nil
+        lastFloatingOrigin: CGPoint? = nil,
+        lastBrowseSize: CGSize? = nil
     ) {
         self.showTrackInMenuBar = showTrackInMenuBar
         self.isPinned = isPinned
         self.lastFloatingOrigin = lastFloatingOrigin
+        self.lastBrowseSize = lastBrowseSize
     }
 }

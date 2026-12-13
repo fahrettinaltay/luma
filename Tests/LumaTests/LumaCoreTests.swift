@@ -141,6 +141,35 @@ struct GeometryAndColorTests {
         #expect(PanelGeometry.isValidMenuBarAnchor(CGRect(x: 1180, y: 952, width: 28, height: 24), screens: [primary]))
     }
 
+    @Test("Maps AppKit screen frames to exact SwiftUI top-left stage coordinates")
+    func stageLocalCoordinateMapping() {
+        let mini = CGRect(x: 1074, y: 409, width: 356, height: 456)
+        let browse = CGRect(x: 450, y: 185, width: 980, height: 680)
+        let stage = mini.union(browse)
+
+        let miniLocal = PanelGeometry.localRect(of: mini, inside: stage)
+        #expect(miniLocal == CGRect(x: 624, y: 0, width: 356, height: 456))
+
+        let browseLocal = PanelGeometry.localRect(of: browse, inside: stage)
+        #expect(browseLocal == CGRect(x: 0, y: 0, width: 980, height: 680))
+    }
+
+    @Test("Persists and restores custom Browse size in preferences store")
+    func persistsCustomBrowseSize() {
+        let suiteName = "luma.test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = UserDefaultsPreferencesStore(defaults: defaults)
+        #expect(store.lastBrowseSize == nil)
+
+        store.lastBrowseSize = CGSize(width: 1120, height: 740)
+        #expect(store.lastBrowseSize == CGSize(width: 1120, height: 740))
+
+        store.lastBrowseSize = nil
+        #expect(store.lastBrowseSize == nil)
+    }
+
     @Test("Compares semantic versions and parses GitHub release payloads accurately")
     func semVerAndReleaseParsing() throws {
         #expect(SemVer.isNewer("v1.0.1", than: "1.0.0"))
@@ -149,12 +178,13 @@ struct GeometryAndColorTests {
         #expect(!SemVer.isNewer("v0.9.9", than: "1.0.0"))
 
         let json = """
-        {"tag_name":"v1.2.0","html_url":"https://github.com/fahrettinaltay/luma/releases/tag/v1.2.0","body":"Faster Browse resize"}
+        {"tag_name":"v1.2.0","html_url":"https://github.com/fahrettinaltay/luma/releases/tag/v1.2.0","body":"Faster Browse resize","assets":[{"name":"Luma-v1.2.0.zip","browser_download_url":"https://github.com/fahrettinaltay/luma/releases/download/v1.2.0/Luma-v1.2.0.zip"}]}
         """.data(using: .utf8)!
         let parsed = try #require(UpdateChecker.parseReleaseJSON(data: json, fallbackURL: AppMetadata.releasesPageURL))
         #expect(parsed.tagName == "v1.2.0")
         #expect(parsed.version == "1.2.0")
         #expect(parsed.releaseNotes == "Faster Browse resize")
+        #expect(parsed.zipAssetURL?.lastPathComponent == "Luma-v1.2.0.zip")
     }
 
     @Test("Boosts dark or grayscale colors into pleasant ambient glow")

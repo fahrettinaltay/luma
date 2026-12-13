@@ -79,6 +79,16 @@ public enum PanelGeometry {
         }
     }
 
+    /// Converts an AppKit screen-space rect into SwiftUI top-left local coordinates within a stage frame.
+    public static func localRect(of rect: CGRect, inside stageFrame: CGRect) -> CGRect {
+        CGRect(
+            x: rect.minX - stageFrame.minX,
+            y: stageFrame.maxY - rect.maxY,
+            width: rect.width,
+            height: rect.height
+        )
+    }
+
     /// Clamps a frame inside the given visible screen bounds with an inset margin,
     /// shrinking gracefully if the requested size exceeds the screen's usable area.
     public static func clamp(
@@ -188,28 +198,16 @@ public final class LumaPanelWindow: NSPanel {
         super.keyDown(with: event)
     }
 
-    public func morphFrame(
-        to targetFrame: NSRect,
-        animated: Bool,
-        duration: TimeInterval = 0.28,
-        completion: (@MainActor () -> Void)? = nil
-    ) {
+    public func morphFrame(to targetFrame: NSRect, animated: Bool) {
         if animated {
-            NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = duration
-                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1.0, 0.3, 1.0)
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.20
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
                 ctx.allowsImplicitAnimation = true
                 animator().setFrame(targetFrame, display: true)
-            }, completionHandler: {
-                if let completion {
-                    Task { @MainActor in
-                        completion()
-                    }
-                }
-            })
+            }
         } else {
             setFrame(targetFrame, display: true)
-            completion?()
         }
     }
 }

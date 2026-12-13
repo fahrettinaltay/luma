@@ -18,6 +18,7 @@ public protocol PreferencesStoring: AnyObject {
     var showTrackInMenuBar: Bool { get set }
     var isPinned: Bool { get set }
     var lastFloatingOrigin: CGPoint? { get set }
+    var lastBrowseSize: CGSize? { get set }
 }
 
 /// Contract for controlling the underlying YouTube Music playback engine.

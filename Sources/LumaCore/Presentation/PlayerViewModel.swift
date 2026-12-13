@@ -9,12 +9,10 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var viewMode: PlayerViewMode = .mini {
         didSet {
             if oldValue != viewMode {
-                isWebSurfaceRevealed = false
                 onViewModeChanged?(viewMode)
             }
         }
     }
-    @Published public private(set) var isWebSurfaceRevealed: Bool = false
     @Published public private(set) var isLoadingWeb: Bool = false
     @Published public private(set) var artworkImage: NSImage?
     @Published public private(set) var ambientColor: AmbientColor = .defaultAccent
@@ -198,7 +196,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public func openBrowseSearch() {
         viewMode = .browse
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
             self?.engine.openSearch()
         }
     }
@@ -221,10 +219,6 @@ public final class PlayerViewModel: ObservableObject {
 
     public func setAvailableUpdate(_ release: ReleaseInfo?) {
         availableUpdate = release
-    }
-
-    public func setWebSurfaceRevealed(_ revealed: Bool) {
-        isWebSurfaceRevealed = revealed
     }
 
     // MARK: - State Handling
