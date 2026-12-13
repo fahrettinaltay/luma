@@ -51,6 +51,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         let panel = LumaPanelWindow(contentRect: NSRect(origin: .zero, size: initialSize))
         panel.delegate = self
         panel.configurePinState(viewModel.isPinned)
+        panel.configureMode(viewModel.viewMode)
         panel.onEscapePressed = { [weak self] in
             guard let self, !self.viewModel.isPinned else { return }
             self.hidePanel()
@@ -134,6 +135,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     private func resizePanel(for mode: PlayerViewMode, animated: Bool) {
         guard let panel else { return }
+        panel.configureMode(mode)
         let targetSize = mode.panelSize
         let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
         let visibleFrame = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)

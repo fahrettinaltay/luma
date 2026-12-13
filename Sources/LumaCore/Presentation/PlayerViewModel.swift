@@ -36,6 +36,8 @@ public final class PlayerViewModel: ObservableObject {
 
     @Published public var isScrubbing: Bool = false
     @Published public var scrubTime: Double = 0
+    @Published public private(set) var feedbackToast: String?
+    @Published public private(set) var shufflePulseActive: Bool = false
 
     public var onViewModeChanged: ((PlayerViewMode) -> Void)?
     public var onPinStateChanged: ((Bool) -> Void)?
@@ -48,6 +50,7 @@ public final class PlayerViewModel: ObservableObject {
     private let artworkLoader: ArtworkLoader
     private let nowPlaying: NowPlayingCoordinator?
     private var artworkTask: Task<Void, Never>?
+    private var toastTask: Task<Void, Never>?
     private var lastLoadedArtworkURL: String?
 
     public init(
@@ -85,7 +88,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public var menuBarTitle: String? {
         guard showTrackInMenuBar else { return nil }
-        return state.menuBarLabel()
+        return state.menuBarLabel(maxLength: 18)
     }
 
     // MARK: - Playback Actions
@@ -94,10 +97,28 @@ public final class PlayerViewModel: ObservableObject {
     public func nextTrack() { engine.nextTrack() }
     public func previousTrack() { engine.previousTrack() }
     public func toggleLike() { engine.toggleLike() }
-    public func toggleShuffle() { engine.toggleShuffle() }
+
+    public func toggleShuffle() {
+        engine.toggleShuffle()
+        triggerShuffleFeedback()
+    }
+
     public func cycleRepeat() { engine.cycleRepeat() }
     public func toggleMute() { engine.toggleMute() }
     public func reloadWeb() { engine.reload() }
+
+    private func triggerShuffleFeedback() {
+        toastTask?.cancel()
+        shufflePulseActive = true
+        feedbackToast = "Queue Shuffled"
+
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.shufflePulseActive = false
+            self?.feedbackToast = nil
+        }
+    }
 
     public func setVolume(_ volume: Double) {
         let clamped = min(max(volume, 0), 1)

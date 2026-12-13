@@ -45,7 +45,32 @@ public struct MiniPlayerView: View {
             } else {
                 idleArtworkPlaceholder
             }
+
+            if let toast = viewModel.feedbackToast {
+                HStack(spacing: 5) {
+                    Image(systemName: "shuffle")
+                        .font(.system(size: 10.5, weight: .bold))
+                    Text(toast)
+                        .font(.system(size: 11.5, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule()
+                        .fill(Color.black.opacity(0.72))
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(viewModel.ambientColor.swiftUIColor.opacity(0.6), lineWidth: 1)
+                        )
+                )
+                .shadow(color: Color.black.opacity(0.4), radius: 8, x: 0, y: 4)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 8)
+            }
         }
+        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: viewModel.feedbackToast)
         .frame(height: 168)
         .onTapGesture {
             if !viewModel.state.hasTrack {
@@ -169,19 +194,48 @@ public struct MiniPlayerView: View {
     // MARK: - Transport Controls
 
     private var transportControls: some View {
-        HStack(spacing: 18) {
+        let shuffleHighlighted = viewModel.state.isShuffled || viewModel.shufflePulseActive
+        let repeatHighlighted = viewModel.state.repeatMode != .off
+
+        return HStack(spacing: 16) {
             Button(action: viewModel.toggleShuffle) {
-                Image(systemName: "shuffle")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(
-                        viewModel.state.isShuffled
-                            ? viewModel.ambientColor.swiftUIColor
-                            : Color.white.opacity(0.62)
-                    )
-                    .frame(width: 28, height: 28)
+                VStack(spacing: 3) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                shuffleHighlighted
+                                    ? viewModel.ambientColor.swiftUIColor.opacity(0.24)
+                                    : Color.white.opacity(0.06)
+                            )
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(
+                                        shuffleHighlighted
+                                            ? viewModel.ambientColor.swiftUIColor.opacity(0.75)
+                                            : Color.clear,
+                                        lineWidth: 1
+                                    )
+                            )
+                            .frame(width: 30, height: 30)
+
+                        Image(systemName: "shuffle")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(
+                                shuffleHighlighted
+                                    ? viewModel.ambientColor.swiftUIColor
+                                    : Color.white.opacity(0.68)
+                            )
+                    }
+                    .scaleEffect(viewModel.shufflePulseActive ? 1.12 : 1.0)
+                    .animation(.spring(response: 0.22, dampingFraction: 0.6), value: viewModel.shufflePulseActive)
+
+                    Circle()
+                        .fill(shuffleHighlighted ? viewModel.ambientColor.swiftUIColor : Color.clear)
+                        .frame(width: 4, height: 4)
+                }
             }
             .buttonStyle(.plain)
-            .help("Shuffle")
+            .help(shuffleHighlighted ? "Shuffle Active" : "Shuffle Queue")
 
             Button(action: viewModel.previousTrack) {
                 Image(systemName: "backward.fill")
@@ -218,14 +272,38 @@ public struct MiniPlayerView: View {
             .help("Next Track")
 
             Button(action: viewModel.cycleRepeat) {
-                Image(systemName: repeatSymbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(
-                        viewModel.state.repeatMode == .off
-                            ? Color.white.opacity(0.62)
-                            : viewModel.ambientColor.swiftUIColor
-                    )
-                    .frame(width: 28, height: 28)
+                VStack(spacing: 3) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                repeatHighlighted
+                                    ? viewModel.ambientColor.swiftUIColor.opacity(0.24)
+                                    : Color.white.opacity(0.06)
+                            )
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(
+                                        repeatHighlighted
+                                            ? viewModel.ambientColor.swiftUIColor.opacity(0.75)
+                                            : Color.clear,
+                                        lineWidth: 1
+                                    )
+                            )
+                            .frame(width: 30, height: 30)
+
+                        Image(systemName: repeatSymbol)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(
+                                repeatHighlighted
+                                    ? viewModel.ambientColor.swiftUIColor
+                                    : Color.white.opacity(0.68)
+                            )
+                    }
+
+                    Circle()
+                        .fill(repeatHighlighted ? viewModel.ambientColor.swiftUIColor : Color.clear)
+                        .frame(width: 4, height: 4)
+                }
             }
             .buttonStyle(.plain)
             .help("Repeat")

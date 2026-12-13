@@ -66,6 +66,33 @@ public struct LumaPopoverView: View {
         HStack(spacing: 8) {
             modeSegmentedControl
 
+            if viewModel.viewMode == .browse {
+                HStack(spacing: 6) {
+                    headerIconButton(
+                        systemName: "chevron.left",
+                        helpText: "Back",
+                        isActive: false
+                    ) {
+                        webView?.goBack()
+                    }
+                    headerIconButton(
+                        systemName: "house",
+                        helpText: "YouTube Music Home",
+                        isActive: false
+                    ) {
+                        viewModel.openBrowseHome()
+                    }
+                    headerIconButton(
+                        systemName: "arrow.clockwise",
+                        helpText: "Reload",
+                        isActive: false
+                    ) {
+                        viewModel.reloadWeb()
+                    }
+                }
+                .padding(.leading, 4)
+            }
+
             Spacer(minLength: 4)
 
             if viewModel.isLoadingWeb && viewModel.viewMode == .browse {

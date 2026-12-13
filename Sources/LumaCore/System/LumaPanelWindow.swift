@@ -38,20 +38,26 @@ public enum PanelGeometry {
         )
     }
 
-    /// Clamps a frame inside the given visible screen bounds with an inset margin.
+    /// Clamps a frame inside the given visible screen bounds with an inset margin,
+    /// shrinking gracefully if the requested size exceeds the screen's usable area.
     public static func clamp(
         frame: CGRect,
         within visibleFrame: CGRect,
         margin: CGFloat = 10
     ) -> CGRect {
+        let maxUsableWidth = max(320, visibleFrame.width - margin * 2)
+        let maxUsableHeight = max(360, visibleFrame.height - margin * 2)
+        let width = min(frame.width, maxUsableWidth)
+        let height = min(frame.height, maxUsableHeight)
+
         let minX = visibleFrame.minX + margin
-        let maxX = max(minX, visibleFrame.maxX - frame.width - margin)
+        let maxX = max(minX, visibleFrame.maxX - width - margin)
         let minY = visibleFrame.minY + margin
-        let maxY = max(minY, visibleFrame.maxY - frame.height - margin)
+        let maxY = max(minY, visibleFrame.maxY - height - margin)
 
         let clampedX = min(max(frame.origin.x, minX), maxX)
         let clampedY = min(max(frame.origin.y, minY), maxY)
-        return CGRect(x: clampedX, y: clampedY, width: frame.width, height: frame.height)
+        return CGRect(x: clampedX, y: clampedY, width: width, height: height)
     }
 }
 
@@ -87,6 +93,17 @@ public final class LumaPanelWindow: NSPanel {
         collectionBehavior = pinned
             ? [.canJoinAllSpaces, .fullScreenAuxiliary]
             : [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+    }
+
+    public func configureMode(_ mode: PlayerViewMode) {
+        switch mode {
+        case .mini:
+            styleMask.remove(.resizable)
+            minSize = mode.panelSize
+        case .browse:
+            styleMask.insert(.resizable)
+            minSize = CGSize(width: 680, height: 520)
+        }
     }
 
     public override func cancelOperation(_ sender: Any?) {

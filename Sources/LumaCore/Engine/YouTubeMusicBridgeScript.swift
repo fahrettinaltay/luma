@@ -73,11 +73,20 @@ public enum YouTubeMusicBridgeScript {
         const isLiked = likeBtn ? likeBtn.getAttribute('aria-pressed') === 'true' : false;
 
         // Shuffle state
+        const barEl = document.querySelector('ytmusic-player-bar');
         const shuffleBtn = document.querySelector('ytmusic-player-bar .shuffle button')
-          || document.querySelector('ytmusic-player-bar .shuffle');
-        const isShuffled = shuffleBtn
-          ? (shuffleBtn.getAttribute('aria-pressed') === 'true' || shuffleBtn.hasAttribute('active'))
-          : false;
+          || document.querySelector('ytmusic-player-bar tp-yt-paper-icon-button.shuffle')
+          || document.querySelector('ytmusic-player-bar .shuffle')
+          || document.querySelector('ytmusic-player-bar button[aria-label*="Shuffle" i]')
+          || document.querySelector('ytmusic-player-bar button[aria-label*="Karıştır" i]');
+        const isShuffled = Boolean(
+          (barEl && (barEl.hasAttribute('shuffle-active') || barEl.getAttribute('shuffle-mode') === 'ON')) ||
+          (shuffleBtn && (
+            shuffleBtn.getAttribute('aria-pressed') === 'true' ||
+            shuffleBtn.hasAttribute('active') ||
+            shuffleBtn.classList.contains('active')
+          ))
+        );
 
         // Repeat state
         let repeatMode = 'off';
@@ -195,7 +204,13 @@ public enum YouTubeMusicBridgeScript {
           setTimeout(() => pushState(true), 120);
         },
         toggleShuffle: function() {
-          clickFirst(['ytmusic-player-bar .shuffle button', 'ytmusic-player-bar .shuffle']);
+          clickFirst([
+            'ytmusic-player-bar .shuffle button',
+            'ytmusic-player-bar tp-yt-paper-icon-button.shuffle',
+            'ytmusic-player-bar .shuffle',
+            'ytmusic-player-bar button[aria-label*="Shuffle" i]',
+            'ytmusic-player-bar button[aria-label*="Karıştır" i]'
+          ]);
           setTimeout(() => pushState(true), 120);
         },
         cycleRepeat: function() {

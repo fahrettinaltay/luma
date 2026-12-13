@@ -16,7 +16,8 @@ public final class StatusBarController: NSObject {
         self.viewModel = viewModel
         self.onTogglePanel = onTogglePanel
         self.onQuit = onQuit
-        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        self.statusItem.autosaveName = "com.fahrettinaltay.luma.statusitem"
         super.init()
 
         if let button = statusItem.button {
@@ -45,11 +46,17 @@ public final class StatusBarController: NSObject {
         button.image = image
 
         if let label = viewModel.menuBarTitle {
+            statusItem.length = NSStatusItem.variableLength
+            button.imagePosition = .imageLeading
             button.title = " \(label)"
             button.toolTip = "\(viewModel.state.title) — \(viewModel.state.artist)"
         } else {
+            statusItem.length = NSStatusItem.squareLength
+            button.imagePosition = .imageOnly
             button.title = ""
-            button.toolTip = "Luma — YouTube Music"
+            button.toolTip = viewModel.state.hasTrack
+                ? "\(viewModel.state.title) — \(viewModel.state.artist)"
+                : "Luma — YouTube Music"
         }
     }
 

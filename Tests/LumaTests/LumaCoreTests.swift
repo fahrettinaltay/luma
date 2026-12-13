@@ -91,10 +91,19 @@ struct GeometryAndColorTests {
             visibleFrame: screen
         )
 
-        #expect(resized.width == 480)
-        #expect(resized.height == 640)
+        #expect(resized.width == 980)
+        #expect(resized.height == 680)
         #expect(abs(resized.maxY - current.maxY) < 0.5)
         #expect(resized.minY >= screen.minY + 10)
+
+        let compactScreen = CGRect(x: 0, y: 0, width: 900, height: 600)
+        let fitted = PanelGeometry.clamp(
+            frame: CGRect(origin: .zero, size: PlayerViewMode.browse.panelSize),
+            within: compactScreen,
+            margin: 10
+        )
+        #expect(fitted.width == 880)
+        #expect(fitted.height == 580)
     }
 
     @Test("Boosts dark or grayscale colors into pleasant ambient glow")
@@ -151,7 +160,12 @@ struct PlayerViewModelTests {
 
         #expect(vm.state.title == "Midnight City")
         #expect(vm.state.isPlaying == true)
-        #expect(vm.menuBarTitle == "Midnight City · M83")
+        #expect(vm.menuBarTitle == "Midnight City · M…")
+
+        vm.toggleShuffle()
+        #expect(vm.state.isShuffled == true)
+        #expect(vm.shufflePulseActive == true)
+        #expect(vm.feedbackToast == "Queue Shuffled")
 
         vm.playPause()
         #expect(vm.state.isPlaying == false)

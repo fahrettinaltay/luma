@@ -20,7 +20,8 @@ public final class UserDefaultsPreferencesStore: PreferencesStoring {
     public var showTrackInMenuBar: Bool {
         get {
             if defaults.object(forKey: Keys.showTrackInMenuBar) == nil {
-                return true
+                // Default to compact icon-only so notched MacBook menu bars never hide Luma.
+                return false
             }
             return defaults.bool(forKey: Keys.showTrackInMenuBar)
         }
