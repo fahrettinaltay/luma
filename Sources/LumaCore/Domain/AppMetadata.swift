@@ -17,5 +17,6 @@ public enum AppMetadata {
     public static let githubRepoURL = URL(string: "https://github.com/\(githubHandle)/\(repoName)")!
     public static let releasesPageURL = URL(string: "https://github.com/\(githubHandle)/\(repoName)/releases")!
     public static let latestReleaseAPIURL = URL(string: "https://api.github.com/repos/\(githubHandle)/\(repoName)/releases/latest")!
+    public static let githubSponsorsURL = URL(string: "https://github.com/sponsors/\(githubHandle)")!
     public static let buyMeACoffeeURL = URL(string: "https://buymeacoffee.com/\(buyMeACoffeeHandle)")!
 }

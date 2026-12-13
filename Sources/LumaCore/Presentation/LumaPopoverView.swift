@@ -217,6 +217,10 @@ public struct LumaPopoverView: View {
                 viewModel.checkForUpdates()
             }
 
+            Button("💖 Sponsor on GitHub") {
+                NSWorkspace.shared.open(AppMetadata.githubSponsorsURL)
+            }
+
             Button("☕ Buy Me a Coffee") {
                 NSWorkspace.shared.open(AppMetadata.buyMeACoffeeURL)
             }

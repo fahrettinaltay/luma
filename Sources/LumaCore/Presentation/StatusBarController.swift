@@ -138,6 +138,10 @@ public final class StatusBarController: NSObject {
         updateItem.target = self
         menu.addItem(updateItem)
 
+        let sponsorItem = NSMenuItem(title: "💖 Sponsor on GitHub", action: #selector(handleOpenSponsors), keyEquivalent: "")
+        sponsorItem.target = self
+        menu.addItem(sponsorItem)
+
         let supportItem = NSMenuItem(title: "☕ Buy Me a Coffee", action: #selector(handleOpenSupport), keyEquivalent: "")
         supportItem.target = self
         menu.addItem(supportItem)
@@ -155,6 +159,7 @@ public final class StatusBarController: NSObject {
 
     @objc private func handleOpenGitHub() { NSWorkspace.shared.open(AppMetadata.githubRepoURL) }
     @objc private func handleCheckUpdates() { viewModel.checkForUpdates() }
+    @objc private func handleOpenSponsors() { NSWorkspace.shared.open(AppMetadata.githubSponsorsURL) }
     @objc private func handleOpenSupport() { NSWorkspace.shared.open(AppMetadata.buyMeACoffeeURL) }
     @objc private func handlePlayPause() { viewModel.playPause() }
     @objc private func handleNext() { viewModel.nextTrack() }
