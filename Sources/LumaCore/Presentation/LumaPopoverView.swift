@@ -13,10 +13,17 @@ public struct LumaPopoverView: View {
 
     public var body: some View {
         ZStack {
-            AmbientGlassBackdrop(
-                accent: viewModel.ambientColor,
-                intensity: viewModel.viewMode == .mini ? 1.0 : 0.42
-            )
+            if viewModel.viewMode == .mini {
+                AmbientGlassBackdrop(
+                    accent: viewModel.ambientColor,
+                    intensity: 1.0
+                )
+            } else {
+                // Lightweight solid dark backdrop in Browse mode avoids WindowServer live-blur
+                // recomputation behind the full-size WKWebView during interactive window resizing.
+                Color(red: 0.055, green: 0.06, blue: 0.075)
+                    .ignoresSafeArea()
+            }
 
             VStack(spacing: 0) {
                 topBar
@@ -38,7 +45,6 @@ public struct LumaPopoverView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(
@@ -52,6 +58,7 @@ public struct LumaPopoverView: View {
                     ),
                     lineWidth: 1
                 )
+                .allowsHitTesting(false)
         )
         .preferredColorScheme(.dark)
     }
@@ -205,6 +212,10 @@ public struct LumaPopoverView: View {
             Toggle("Launch at Login", isOn: $viewModel.launchAtLogin)
 
             Divider()
+
+            Button(viewModel.availableUpdate.map { "✨ Update Available (\($0.tagName))…" } ?? "Check for Updates…") {
+                viewModel.checkForUpdates()
+            }
 
             Button("☕ Buy Me a Coffee") {
                 NSWorkspace.shared.open(AppMetadata.buyMeACoffeeURL)

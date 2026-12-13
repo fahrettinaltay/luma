@@ -56,14 +56,23 @@ public final class WebHostNSView: NSView {
         }
         webView.isHidden = !visible
         if visible {
+            webView.autoresizingMask = [.width, .height]
             syncVisibleFrame()
+        } else {
+            if bounds.width > 100, bounds.height > 100 {
+                lastBrowseSize = bounds.size
+            }
+            webView.autoresizingMask = []
+            if webView.frame.size != lastBrowseSize {
+                webView.frame = CGRect(origin: .zero, size: lastBrowseSize)
+            }
         }
     }
 
     public override func layout() {
         super.layout()
-        if isWebVisible {
-            syncVisibleFrame()
+        if isWebVisible, bounds.width > 100, bounds.height > 100 {
+            lastBrowseSize = bounds.size
         }
     }
 

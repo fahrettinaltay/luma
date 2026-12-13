@@ -10,6 +10,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private let preferences: PreferencesStoring
     private let webView: WKWebView?
     private let openOnLaunch: Bool
+    private let updateChecker: UpdateChecker
 
     private var panel: LumaPanelWindow?
     private var statusBarController: StatusBarController?
@@ -19,12 +20,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         viewModel: PlayerViewModel,
         preferences: PreferencesStoring,
         webView: WKWebView?,
-        openOnLaunch: Bool = true
+        openOnLaunch: Bool = true,
+        updateChecker: UpdateChecker? = nil
     ) {
         self.viewModel = viewModel
         self.preferences = preferences
         self.webView = webView
         self.openOnLaunch = openOnLaunch
+        self.updateChecker = updateChecker ?? UpdateChecker()
         super.init()
     }
 
@@ -32,6 +35,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         setupPanel()
         setupStatusBar()
         bindViewModel()
+        updateChecker.onUpdateStateChanged = { [weak self] release in
+            self?.viewModel.setAvailableUpdate(release)
+        }
+        updateChecker.startPeriodicChecks()
 
         NotificationCenter.default.addObserver(
             self,
@@ -76,6 +83,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         let rootView = LumaPopoverView(viewModel: viewModel, webView: webView)
         let hostingView = NSHostingView(rootView: rootView)
         hostingView.sizingOptions = []
+        hostingView.wantsLayer = true
+        hostingView.layer?.cornerRadius = 18
+        hostingView.layer?.cornerCurve = .continuous
+        hostingView.layer?.masksToBounds = true
         hostingView.frame = NSRect(origin: .zero, size: initialSize)
         hostingView.autoresizingMask = [.width, .height]
         panel.contentView = hostingView
@@ -119,6 +130,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
         viewModel.onQuitRequested = {
             NSApp.terminate(nil)
+        }
+
+        viewModel.onCheckForUpdatesRequested = { [weak self] in
+            self?.updateChecker.checkForUpdates(userInitiated: true)
         }
     }
 
