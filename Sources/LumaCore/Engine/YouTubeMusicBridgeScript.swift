@@ -31,6 +31,114 @@ public enum YouTubeMusicBridgeScript {
         return document.querySelector('video.video-stream') || document.querySelector('video');
       }
 
+      function getMoviePlayer() {
+        return document.getElementById('movie_player') || document.querySelector('#movie_player');
+      }
+
+      // Track user-chosen volume so YouTube Music never resets it to 100% on visibilitychange or track load.
+      let desiredVolume = null;
+      let desiredMuted = null;
+
+      function applyVolumeToPlayer(fraction, muted) {
+        const clamped = Math.max(0, Math.min(1, fraction));
+        const pct = Math.round(clamped * 100);
+        const player = getMoviePlayer();
+        const v = getVideo();
+
+        if (player) {
+          if (typeof player.setVolume === 'function') {
+            try { player.setVolume(pct); } catch (_) {}
+          }
+          if (muted || pct === 0) {
+            if (typeof player.mute === 'function') {
+              try { player.mute(); } catch (_) {}
+            }
+          } else {
+            if (typeof player.unMute === 'function') {
+              try { player.unMute(); } catch (_) {}
+            }
+          }
+        }
+
+        // Keep YouTube Music's own Browse-mode sliders synchronized
+        document.querySelectorAll('ytmusic-player-bar #volume-slider, ytmusic-player-bar #expand-volume-slider').forEach((slider) => {
+          try {
+            if (Number(slider.value) !== pct) {
+              slider.value = pct;
+              slider.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          } catch (_) {}
+        });
+
+        if (v) {
+          // Only override raw video.volume if movie_player API isn't present or drifted far off
+          if (!player || typeof player.setVolume !== 'function') {
+            v.volume = clamped;
+          }
+          v.muted = Boolean(muted || pct === 0);
+        }
+      }
+
+      function enforceDesiredVolume() {
+        if (desiredVolume === null) return;
+        const player = getMoviePlayer();
+        const v = getVideo();
+        const pct = Math.round(desiredVolume * 100);
+
+        if (player && typeof player.getVolume === 'function') {
+          const currentPct = Number(player.getVolume());
+          const currentMuted = typeof player.isMuted === 'function' ? Boolean(player.isMuted()) : false;
+          if (Math.abs(currentPct - pct) > 2 || (desiredMuted !== null && currentMuted !== desiredMuted)) {
+            applyVolumeToPlayer(desiredVolume, desiredMuted === true);
+          }
+        } else if (v) {
+          if (Math.abs(v.volume - desiredVolume) > 0.02 || (desiredMuted !== null && v.muted !== desiredMuted)) {
+            v.volume = desiredVolume;
+            if (desiredMuted !== null) v.muted = desiredMuted;
+          }
+        }
+      }
+
+      function bindBrowseVolumeSliders() {
+        document.querySelectorAll('ytmusic-player-bar #volume-slider, ytmusic-player-bar #expand-volume-slider').forEach((slider) => {
+          if (slider.__lumaVolBound) return;
+          slider.__lumaVolBound = true;
+          const syncFromBrowse = () => {
+            const val = Number(slider.value);
+            if (isFinite(val)) {
+              desiredVolume = Math.max(0, Math.min(1, val / 100));
+              desiredMuted = desiredVolume === 0;
+              pushState(true);
+            }
+          };
+          slider.addEventListener('immediate-value-changed', syncFromBrowse, { passive: true });
+          slider.addEventListener('change', syncFromBrowse, { passive: true });
+        });
+
+        document.querySelectorAll('ytmusic-player-bar .volume').forEach((muteBtn) => {
+          if (muteBtn.__lumaMuteBound) return;
+          muteBtn.__lumaMuteBound = true;
+          muteBtn.addEventListener('click', () => {
+            setTimeout(() => {
+              const player = getMoviePlayer();
+              const v = getVideo();
+              desiredMuted = (player && typeof player.isMuted === 'function')
+                ? Boolean(player.isMuted())
+                : (v ? Boolean(v.muted) : false);
+              pushState(true);
+            }, 60);
+          }, { passive: true });
+        });
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        setTimeout(enforceDesiredVolume, 40);
+        setTimeout(enforceDesiredVolume, 250);
+      });
+      window.addEventListener('blur', () => {
+        setTimeout(enforceDesiredVolume, 40);
+      });
+
       function getText(selector) {
         const el = document.querySelector(selector);
         return el ? (el.textContent || '').trim() : '';
@@ -64,8 +172,17 @@ public enum YouTubeMusicBridgeScript {
         const isPlaying = video ? (!video.paused && !video.ended && video.readyState > 1) : false;
         const currentTime = video && isFinite(video.currentTime) ? video.currentTime : 0;
         const duration = video && isFinite(video.duration) ? video.duration : 0;
-        const volume = video && isFinite(video.volume) ? video.volume : 1;
-        const isMuted = video ? Boolean(video.muted) : false;
+
+        const player = getMoviePlayer();
+        let volume = video && isFinite(video.volume) ? video.volume : 1;
+        let isMuted = video ? Boolean(video.muted) : false;
+        if (player && typeof player.getVolume === 'function') {
+          const pVol = Number(player.getVolume());
+          if (isFinite(pVol)) volume = Math.max(0, Math.min(1, pVol / 100));
+        }
+        if (player && typeof player.isMuted === 'function') {
+          isMuted = Boolean(player.isMuted());
+        }
 
         // Like state
         const likeBtn = document.querySelector('ytmusic-player-bar ytmusic-like-button-renderer #button-shape-like button')
@@ -138,7 +255,12 @@ public enum YouTubeMusicBridgeScript {
         if (!video || video.__lumaBound) return;
         video.__lumaBound = true;
         ['play', 'pause', 'ended', 'loadedmetadata', 'volumechange', 'seeked'].forEach(evt => {
-          video.addEventListener(evt, () => pushState(true), { passive: true });
+          video.addEventListener(evt, () => {
+            if (evt === 'play' || evt === 'loadedmetadata' || evt === 'volumechange') {
+              enforceDesiredVolume();
+            }
+            pushState(true);
+          }, { passive: true });
         });
       }
 
@@ -161,7 +283,9 @@ public enum YouTubeMusicBridgeScript {
       setInterval(() => {
         injectStyles();
         attachVideoListeners();
+        bindBrowseVolumeSliders();
         bindMediaSessionHandlers();
+        enforceDesiredVolume();
         pushState(false);
       }, 500);
 
@@ -229,20 +353,39 @@ public enum YouTubeMusicBridgeScript {
           }
         },
         setVolume: function(val) {
-          const v = getVideo();
-          if (v && isFinite(val)) {
-            const clamped = Math.max(0, Math.min(1, val));
-            v.volume = clamped;
-            v.muted = clamped === 0;
-            pushState(true);
-          }
+          if (!isFinite(val)) return;
+          const clamped = Math.max(0, Math.min(1, val));
+          desiredVolume = clamped;
+          desiredMuted = clamped === 0;
+          applyVolumeToPlayer(clamped, desiredMuted);
+          pushState(true);
         },
         toggleMute: function() {
+          const player = getMoviePlayer();
           const v = getVideo();
-          if (v) {
-            v.muted = !v.muted;
-            pushState(true);
+          const currentlyMuted = (player && typeof player.isMuted === 'function')
+            ? Boolean(player.isMuted())
+            : (v ? Boolean(v.muted) : false);
+          const nextMuted = !currentlyMuted;
+          desiredMuted = nextMuted;
+          if (desiredVolume === null) {
+            const pVol = (player && typeof player.getVolume === 'function') ? Number(player.getVolume()) / 100 : (v ? v.volume : 1);
+            desiredVolume = isFinite(pVol) ? Math.max(0, Math.min(1, pVol)) : 1;
           }
+          if (player) {
+            if (nextMuted && typeof player.mute === 'function') {
+              try { player.mute(); } catch (_) {}
+            } else if (!nextMuted && typeof player.unMute === 'function') {
+              try { player.unMute(); } catch (_) {}
+              if (desiredVolume > 0 && typeof player.setVolume === 'function') {
+                try { player.setVolume(Math.round(desiredVolume * 100)); } catch (_) {}
+              }
+            }
+          }
+          if (v) {
+            v.muted = nextMuted;
+          }
+          pushState(true);
         },
         toggleLike: function() {
           clickFirst([
