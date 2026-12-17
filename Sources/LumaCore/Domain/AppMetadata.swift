@@ -10,7 +10,7 @@ public enum AppMetadata {
     public static let buyMeACoffeeHandle = "fahrettinaltay"
 
     public static var currentVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.2"
     }
 
     public static let brandTitle = "\(appName) · by \(authorName)"
