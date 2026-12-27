@@ -21,10 +21,10 @@
 
 ## Özellikler
 
-- **İki Modlu Arayüz (Mini + Browse):** Günlük dinleme için şık, kompakt **Mini-Player** kullan; arama yapmak, playlist seçmek veya giriş yapmak istediğinde tek tıkla tam **YouTube Music (`Browse`)** görünümüne geç.
-- **Kesintisiz Arka Plan Oynatma:** Kalıcı `WKWebView` motoru sayesinde Mini ve Browse arasında geçiş yaptığında ya da pencereyi kapattığında müzik hiç kesilmeden devam eder.
+- **İki Modlu Arayüz (Mini + Browse):** Günlük dinleme için şık, kompakt **Mini-Player** kullan; arama yapmak, playlist seçmek veya giriş yapmak istediğinde akıcı animasyonla tam **YouTube Music (`Browse`)** görünümüne geç — her iki modda da **Menü Çubuğuna Küçült (`−` / `⌘M`)** butonuyla pencereyi tek tıkla topla.
+- **Kesintisiz Arka Plan Oynatma:** Kalıcı `WKWebView` motoru sayesinde Mini ve Browse arasında geçiş yaptığında ya da menü çubuğuna küçülttüğünde müzik hiç kesilmeden devam eder.
 - **Dinamik Albüm Rengi & Frosted Glass:** Çalan şarkının kapağından baskın rengi çıkarır (`CIAreaAverage`) ve native `NSVisualEffectView` cam yüzeyini yumuşak bir ışık halesiyle aydınlatır.
-- **Mac Medya Tuşları, AirPods & Control Center:** `MPNowPlayingInfoCenter` ve `MPRemoteCommandCenter` entegrasyonu ile klavye medya tuşları (F7/F8/F9), kulaklık dokunuşları ve Control Center üzerinde yüksek çözünürlüklü kapak gösterimi sunar.
+- **Mac Medya Tuşları, AirPods & Control Center:** Tekil `MediaSession` akışı sayesinde Denetim Merkezi’nde çift kart oluşturmadan klavye medya tuşları (F7/F8/F9), AirPods dokunuşları ve Önceki/Sonraki parça kontrollerini sunar.
 - **Pinlenebilir Yüzen Mini-Player:** Pin simgesine basarak Luma'yı tüm çalışma alanlarında (Spaces) üstte yüzen bir mini oynatıcıya dönüştür; ekranın istediğin yerine sürükle ve konumu otomatik hatırla.
 - **Menü Çubuğunda Canlı Şarkı Adı:** İsteğe bağlı olarak menü çubuğunda `Şarkı · Sanatçı` bilgisini gösterir; sağ tık menüsüyle pencereyi açmadan bile şarkı değiştirmeni sağlar.
 - **%100 Yerel ve Gizlilik Odaklı:** Doğrudan `music.youtube.com` ile native çerez deposu üzerinden çalışır; harici sunucu veya takip yoktur.

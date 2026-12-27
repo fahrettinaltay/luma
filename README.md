@@ -21,10 +21,10 @@
 
 ## Features
 
-- **Dual-Mode Interface (Mini + Browse):** Enjoy a compact Frosted Glass **Mini-Player** for daily playback, or expand into the full **YouTube Music** browser with a single click to search, sign in, and browse playlists.
-- **Uninterrupted Background Playback:** Uses a persistent `WKWebView` engine so audio keeps playing seamlessly when switching between Mini and Browse modes or closing the popover.
+- **Dual-Mode Interface (Mini + Browse):** Enjoy a compact Frosted Glass **Mini-Player** for daily playback, or smoothly morph into the full **YouTube Music** browser with a single click — complete with a dedicated **Minimize to Menu Bar (`−` / `⌘M`)** control in both modes.
+- **Uninterrupted Background Playback:** Uses a persistent `WKWebView` engine so audio keeps playing seamlessly when switching between Mini and Browse modes or minimizing to the menu bar.
 - **Dynamic Ambient Frosted Glass:** Extracts the dominant color from the current album cover (`CIAreaAverage`) and softly illuminates the native `NSVisualEffectView` glass panel.
-- **macOS Media Keys, AirPods & Control Center:** Integrates directly with `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` for F7/F8/F9 media keys, headphone taps, and live Retina artwork in Control Center.
+- **macOS Media Keys, AirPods & Control Center:** Integrates cleanly with macOS Control Center, AirPods taps, and F7/F8/F9 media keys through a single unified `MediaSession` pipeline (with dedicated Previous/Next track buttons and zero duplicate Control Center cards).
 - **Pin Floating Mini-Player:** Pin Luma to float always-on-top across macOS Spaces, drag it anywhere on screen, and remember its position automatically.
 - **Live Menu Bar Now Playing:** Optionally displays the current `Song · Artist` right beside the menu bar icon, plus right-click quick controls (Play/Pause, Next, Previous, Pin, Launch at Login).
 - **100% Local & Private:** Connects directly to `music.youtube.com` using native persistent cookies — no third-party servers, telemetry, or tracking.
