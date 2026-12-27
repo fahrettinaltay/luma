@@ -168,6 +168,12 @@ struct GeometryAndColorTests {
 
         store.lastBrowseSize = nil
         #expect(store.lastBrowseSize == nil)
+
+        #expect(store.cardActivationTarget == .lastUsed)
+        store.cardActivationTarget = .browse
+        #expect(store.cardActivationTarget == .browse)
+        store.cardActivationTarget = .mini
+        #expect(store.cardActivationTarget == .mini)
     }
 
     @Test("Compares semantic versions and parses GitHub release payloads accurately")
@@ -303,5 +309,20 @@ struct PlayerViewModelTests {
         // Ensure early MediaSession guard suppresses 10-second seek buttons in macOS Control Center
         #expect(YouTubeMusicBridgeScript.documentStartSource.contains("seekforward"))
         #expect(YouTubeMusicBridgeScript.documentStartSource.contains("seekbackward"))
+
+        // Verify external activation (e.g. clicking macOS Now Playing card) respects target preference
+        vm.viewMode = .mini
+        vm.cardActivationTarget = .browse
+        vm.prepareForExternalActivation()
+        #expect(vm.viewMode == .browse)
+
+        vm.cardActivationTarget = .mini
+        vm.prepareForExternalActivation()
+        #expect(vm.viewMode == .mini)
+
+        vm.viewMode = .browse
+        vm.cardActivationTarget = .lastUsed
+        vm.prepareForExternalActivation()
+        #expect(vm.viewMode == .browse)
     }
 }

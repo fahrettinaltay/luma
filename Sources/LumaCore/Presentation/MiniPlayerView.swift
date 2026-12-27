@@ -76,11 +76,13 @@ public struct MiniPlayerView: View {
         .animation(.easeInOut(duration: 0.32), value: viewModel.state.artworkURL)
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: viewModel.feedbackToast)
         .frame(height: 168)
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onTapGesture {
-            if !viewModel.state.hasTrack {
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
                 viewModel.viewMode = .browse
             }
         }
+        .help("Open in Browse")
     }
 
     private var idleArtworkPlaceholder: some View {

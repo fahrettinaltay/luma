@@ -33,6 +33,11 @@ public final class PlayerViewModel: ObservableObject {
             loginItems.setEnabled(launchAtLogin)
         }
     }
+    @Published public var cardActivationTarget: ActivationTargetMode {
+        didSet {
+            preferences.cardActivationTarget = cardActivationTarget
+        }
+    }
 
     @Published public var isScrubbing: Bool = false
     @Published public var scrubTime: Double = 0
@@ -81,6 +86,7 @@ public final class PlayerViewModel: ObservableObject {
         self.isPinned = preferences.isPinned
         self.showTrackInMenuBar = preferences.showTrackInMenuBar
         self.launchAtLogin = loginItems.isEnabled
+        self.cardActivationTarget = preferences.cardActivationTarget
 
         engine.onStateUpdate = { [weak self] newState in
             self?.applyState(newState)
@@ -218,6 +224,23 @@ public final class PlayerViewModel: ObservableObject {
 
     public func toggleMode() {
         viewMode = (viewMode == .mini) ? .browse : .mini
+    }
+
+    /// Resolves which view mode should be shown when Luma is activated externally
+    /// (e.g., clicking the macOS Control Center / Live Activity Now Playing card).
+    public func resolveExternalActivationMode() -> PlayerViewMode {
+        switch cardActivationTarget {
+        case .lastUsed: return viewMode
+        case .mini: return .mini
+        case .browse: return .browse
+        }
+    }
+
+    public func prepareForExternalActivation() {
+        let target = resolveExternalActivationMode()
+        if viewMode != target {
+            viewMode = target
+        }
     }
 
     public func togglePin() {

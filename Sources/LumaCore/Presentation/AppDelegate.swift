@@ -16,6 +16,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private var statusBarController: StatusBarController?
     private var globalClickMonitor: Any?
     private var isPanelPresented = false
+    private var isContextMenuOpen = false
+    private var hasCompletedInitialLaunch = false
+    private var lastHiddenAt: Date = .distantPast
     private var presentationToken = 0
     private var morphToken = 0
 
@@ -52,6 +55,36 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
         if openOnLaunch {
             openOnLaunchWhenAnchorReady(attemptsRemaining: 6)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            self?.hasCompletedInitialLaunch = true
+        }
+    }
+
+    public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        handleExternalActivation()
+        return true
+    }
+
+    public func applicationDidBecomeActive(_ notification: Notification) {
+        guard hasCompletedInitialLaunch,
+              !isPanelPresented,
+              !isContextMenuOpen,
+              NSApp.modalWindow == nil,
+              Date().timeIntervalSince(lastHiddenAt) > 0.45
+        else { return }
+        handleExternalActivation()
+    }
+
+    /// Opens or focuses Luma when activated from the macOS Control Center / Live Activity Now Playing card
+    /// or Spotlight, switching to the user's configured Mini or Browse target mode.
+    public func handleExternalActivation() {
+        viewModel.prepareForExternalActivation()
+        if isPanelPresented {
+            NSApp.activate(ignoringOtherApps: true)
+            panel?.makeKeyAndOrderFront(nil)
+        } else {
+            showPanel(animated: true)
         }
     }
 
@@ -105,6 +138,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             viewModel: viewModel,
             onTogglePanel: { [weak self] in
                 self?.togglePanel()
+            },
+            onContextMenuStateChanged: { [weak self] open in
+                self?.isContextMenuOpen = open
             },
             onQuit: {
                 NSApp.terminate(nil)
@@ -190,6 +226,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         presentationToken += 1
         let token = presentationToken
         isPanelPresented = false
+        lastHiddenAt = Date()
         removeGlobalClickMonitor()
 
         if animated {

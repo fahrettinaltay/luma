@@ -13,12 +13,28 @@ public enum PlayerViewMode: String, Equatable, Sendable {
     }
 }
 
+/// Target view opened when clicking Luma's macOS Now Playing card or reopening the app.
+public enum ActivationTargetMode: String, CaseIterable, Equatable, Sendable {
+    case lastUsed
+    case mini
+    case browse
+
+    public var displayName: String {
+        switch self {
+        case .lastUsed: return "Last Used"
+        case .mini: return "Mini-Player"
+        case .browse: return "Browse"
+        }
+    }
+}
+
 /// Persists UI and behavior preferences (Dependency Inversion Principle).
 public protocol PreferencesStoring: AnyObject {
     var showTrackInMenuBar: Bool { get set }
     var isPinned: Bool { get set }
     var lastFloatingOrigin: CGPoint? { get set }
     var lastBrowseSize: CGSize? { get set }
+    var cardActivationTarget: ActivationTargetMode { get set }
 }
 
 /// Contract for controlling the underlying YouTube Music playback engine.

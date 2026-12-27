@@ -246,6 +246,20 @@ public struct LumaPopoverView: View {
                 Toggle("Pin Floating Mini-Player", isOn: $viewModel.isPinned)
                 Toggle("Launch at Login", isOn: $viewModel.launchAtLogin)
 
+                Menu("Now Playing Card Opens") {
+                    ForEach(ActivationTargetMode.allCases, id: \.self) { target in
+                        Button {
+                            viewModel.cardActivationTarget = target
+                        } label: {
+                            if viewModel.cardActivationTarget == target {
+                                Label(target.displayName, systemImage: "checkmark")
+                            } else {
+                                Text(target.displayName)
+                            }
+                        }
+                    }
+                }
+
                 Divider()
 
                 Button(viewModel.availableUpdate.map { "✨ Update Available (\($0.tagName))…" } ?? "Check for Updates…") {

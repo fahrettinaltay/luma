@@ -12,6 +12,7 @@ public final class UserDefaultsPreferencesStore: PreferencesStoring {
         static let browseWidth = "luma.browseWidth"
         static let browseHeight = "luma.browseHeight"
         static let hasBrowseSize = "luma.hasBrowseSize"
+        static let cardActivationTarget = "luma.cardActivationTarget"
     }
 
     private let defaults: UserDefaults
@@ -77,6 +78,18 @@ public final class UserDefaultsPreferencesStore: PreferencesStoring {
             }
         }
     }
+
+    public var cardActivationTarget: ActivationTargetMode {
+        get {
+            guard let raw = defaults.string(forKey: Keys.cardActivationTarget),
+                  let mode = ActivationTargetMode(rawValue: raw)
+            else { return .lastUsed }
+            return mode
+        }
+        set {
+            defaults.set(newValue.rawValue, forKey: Keys.cardActivationTarget)
+        }
+    }
 }
 
 /// In-memory preferences store used for deterministic unit testing and previews.
@@ -85,16 +98,19 @@ public final class InMemoryPreferencesStore: PreferencesStoring {
     public var isPinned: Bool
     public var lastFloatingOrigin: CGPoint?
     public var lastBrowseSize: CGSize?
+    public var cardActivationTarget: ActivationTargetMode
 
     public init(
         showTrackInMenuBar: Bool = true,
         isPinned: Bool = false,
         lastFloatingOrigin: CGPoint? = nil,
-        lastBrowseSize: CGSize? = nil
+        lastBrowseSize: CGSize? = nil,
+        cardActivationTarget: ActivationTargetMode = .lastUsed
     ) {
         self.showTrackInMenuBar = showTrackInMenuBar
         self.isPinned = isPinned
         self.lastFloatingOrigin = lastFloatingOrigin
         self.lastBrowseSize = lastBrowseSize
+        self.cardActivationTarget = cardActivationTarget
     }
 }

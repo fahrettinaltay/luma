@@ -6,15 +6,18 @@ public final class StatusBarController: NSObject {
     public let statusItem: NSStatusItem
     private let viewModel: PlayerViewModel
     private let onTogglePanel: () -> Void
+    private let onContextMenuStateChanged: ((Bool) -> Void)?
     private let onQuit: () -> Void
 
     public init(
         viewModel: PlayerViewModel,
         onTogglePanel: @escaping () -> Void,
+        onContextMenuStateChanged: ((Bool) -> Void)? = nil,
         onQuit: @escaping () -> Void
     ) {
         self.viewModel = viewModel
         self.onTogglePanel = onTogglePanel
+        self.onContextMenuStateChanged = onContextMenuStateChanged
         self.onQuit = onQuit
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.statusItem.autosaveName = "com.fahrettinaltay.luma.statusitem"
@@ -126,6 +129,22 @@ public final class StatusBarController: NSObject {
         labelItem.target = self
         menu.addItem(labelItem)
 
+        let cardTargetItem = NSMenuItem(title: "Now Playing Card Opens", action: nil, keyEquivalent: "")
+        let cardSubmenu = NSMenu()
+        for target in ActivationTargetMode.allCases {
+            let item = NSMenuItem(
+                title: target.displayName,
+                action: #selector(handleSelectCardTarget(_:)),
+                keyEquivalent: ""
+            )
+            item.representedObject = target.rawValue
+            item.state = viewModel.cardActivationTarget == target ? .on : .off
+            item.target = self
+            cardSubmenu.addItem(item)
+        }
+        cardTargetItem.submenu = cardSubmenu
+        menu.addItem(cardTargetItem)
+
         let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(handleToggleLogin), keyEquivalent: "")
         loginItem.state = viewModel.launchAtLogin ? .on : .off
         loginItem.target = self
@@ -152,9 +171,19 @@ public final class StatusBarController: NSObject {
         quitItem.target = self
         menu.addItem(quitItem)
 
+        onContextMenuStateChanged?(true)
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
+        DispatchQueue.main.async { [weak self] in
+            self?.onContextMenuStateChanged?(false)
+        }
+    }
+
+    @objc private func handleSelectCardTarget(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let target = ActivationTargetMode(rawValue: raw) else { return }
+        viewModel.cardActivationTarget = target
     }
 
     @objc private func handleOpenGitHub() { NSWorkspace.shared.open(AppMetadata.githubRepoURL) }
