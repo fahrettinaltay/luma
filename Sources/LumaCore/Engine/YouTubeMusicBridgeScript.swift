@@ -46,10 +46,25 @@ public enum YouTubeMusicBridgeScript {
         const style = document.createElement('style');
         style.id = 'luma-injected-style';
         style.textContent = `
-          ::-webkit-scrollbar { width: 6px; height: 6px; }
-          ::-webkit-scrollbar-track { background: transparent; }
-          ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 3px; }
-          ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
+          :root { color-scheme: dark !important; }
+          ::-webkit-scrollbar { width: 6px; height: 0px; }
+          ::-webkit-scrollbar-track { background: transparent !important; }
+          ::-webkit-scrollbar-corner { background: transparent !important; }
+          ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 3px; }
+          ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.32); }
+          ytmusic-carousel #items::-webkit-scrollbar,
+          ytmusic-carousel-shelf-renderer #items::-webkit-scrollbar,
+          ytmusic-chip-cloud-renderer #chips::-webkit-scrollbar,
+          #items.ytmusic-carousel::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+          }
+          ytmusic-carousel #items,
+          ytmusic-carousel-shelf-renderer #items,
+          ytmusic-chip-cloud-renderer #chips {
+            scrollbar-width: none !important;
+          }
           ytmusic-mealbar-promo-renderer,
           tp-yt-paper-dialog ytm-upsell-dialog-renderer { display: none !important; }
         `;

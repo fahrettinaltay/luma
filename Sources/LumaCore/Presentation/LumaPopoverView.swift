@@ -163,8 +163,9 @@ public struct LumaPopoverView: View {
                 .animation(.easeInOut(duration: 0.22), value: viewModel.viewMode)
         )
         .overlay(alignment: .bottom) {
-            Divider()
-                .overlay(Color.white.opacity(viewModel.viewMode == .browse ? 0.1 : 0.0))
+            Rectangle()
+                .fill(Color.white.opacity(viewModel.viewMode == .browse ? 0.1 : 0.0))
+                .frame(height: 1)
                 .animation(.easeInOut(duration: 0.22), value: viewModel.viewMode)
         }
     }
@@ -212,58 +213,68 @@ public struct LumaPopoverView: View {
     }
 
     private var moreMenu: some View {
-        Menu {
-            Button(AppMetadata.brandTitle) {
-                NSWorkspace.shared.open(AppMetadata.githubRepoURL)
-            }
+        ZStack {
+            Circle()
+                .fill(Color.white.opacity(0.08))
+                .frame(width: 26, height: 26)
 
-            Divider()
-
-            Button("YouTube Music Home") {
-                viewModel.openBrowseHome()
-            }
-            Button("Reload Page") {
-                viewModel.reloadWeb()
-            }
-            Button("Minimize to Menu Bar") {
-                viewModel.minimizeToMenuBar()
-            }
-
-            Divider()
-
-            Toggle("Show Song in Menu Bar", isOn: $viewModel.showTrackInMenuBar)
-            Toggle("Pin Floating Mini-Player", isOn: $viewModel.isPinned)
-            Toggle("Launch at Login", isOn: $viewModel.launchAtLogin)
-
-            Divider()
-
-            Button(viewModel.availableUpdate.map { "✨ Update Available (\($0.tagName))…" } ?? "Check for Updates…") {
-                viewModel.checkForUpdates()
-            }
-
-            Button("💖 Sponsor on GitHub") {
-                NSWorkspace.shared.open(AppMetadata.githubSponsorsURL)
-            }
-
-            Button("☕ Buy Me a Coffee") {
-                NSWorkspace.shared.open(AppMetadata.buyMeACoffeeURL)
-            }
-
-            Divider()
-
-            Button("Quit Luma") {
-                viewModel.requestQuit()
-            }
-        } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.78))
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.white.opacity(0.08)))
+                .foregroundStyle(Color.white.opacity(0.82))
+                .allowsHitTesting(false)
+
+            Menu {
+                Button(AppMetadata.brandTitle) {
+                    NSWorkspace.shared.open(AppMetadata.githubRepoURL)
+                }
+
+                Divider()
+
+                Button("YouTube Music Home") {
+                    viewModel.openBrowseHome()
+                }
+                Button("Reload Page") {
+                    viewModel.reloadWeb()
+                }
+                Button("Minimize to Menu Bar") {
+                    viewModel.minimizeToMenuBar()
+                }
+
+                Divider()
+
+                Toggle("Show Song in Menu Bar", isOn: $viewModel.showTrackInMenuBar)
+                Toggle("Pin Floating Mini-Player", isOn: $viewModel.isPinned)
+                Toggle("Launch at Login", isOn: $viewModel.launchAtLogin)
+
+                Divider()
+
+                Button(viewModel.availableUpdate.map { "✨ Update Available (\($0.tagName))…" } ?? "Check for Updates…") {
+                    viewModel.checkForUpdates()
+                }
+
+                Button("💖 Sponsor on GitHub") {
+                    NSWorkspace.shared.open(AppMetadata.githubSponsorsURL)
+                }
+
+                Button("☕ Buy Me a Coffee") {
+                    NSWorkspace.shared.open(AppMetadata.buyMeACoffeeURL)
+                }
+
+                Divider()
+
+                Button("Quit Luma") {
+                    viewModel.requestQuit()
+                }
+            } label: {
+                Color.clear
+                    .frame(width: 26, height: 26)
+                    .contentShape(Circle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .frame(width: 26, height: 26)
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .frame(width: 26, height: 26)
         .help("Options")
     }
 
