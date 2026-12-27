@@ -50,6 +50,7 @@ public struct LumaPopoverView: View {
                     }
 
                     MiniPlayerView(viewModel: viewModel)
+                        .frame(width: PlayerViewMode.mini.panelSize.width)
                         .opacity(isMini ? 1.0 : 0.0)
                         .scaleEffect(isMini ? 1.0 : 0.96)
                         .allowsHitTesting(isMini)

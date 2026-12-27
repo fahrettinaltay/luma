@@ -259,7 +259,7 @@ public final class LumaPanelWindow: NSPanel {
                 ctx.duration = 0.24
                 ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
                 ctx.allowsImplicitAnimation = true
-                animator().setFrame(targetFrame, display: false)
+                animator().setFrame(targetFrame, display: true)
             }, completionHandler: {
                 Task { @MainActor in
                     completion?()

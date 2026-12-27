@@ -45,7 +45,7 @@ public final class WebHostNSView: NSView {
     private let webView: WKWebView
     private var isWebVisible = false
     private var isMorphing = false
-    private var lastBrowseSize = CGSize(width: 980, height: 632)
+    private var lastBrowseSize = CGSize(width: 980, height: 635)
 
     init(webView: WKWebView) {
         self.webView = webView

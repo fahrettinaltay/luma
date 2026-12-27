@@ -240,10 +240,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         let shouldAnimate = animated && isPanelPresented && panel.isVisible
 
         if mode == .browse {
-            // Pre-size WKWebView before expanding so it never reflows or hitches when revealed.
+            // Pre-size WKWebView to exact post-topBar height (45pt header) before expanding
+            // so zero secondary WebKit reflow happens when the morph completes.
             viewModel.targetBrowseContentSize = CGSize(
                 width: targetSize.width,
-                height: max(420, targetSize.height - 46)
+                height: max(420, targetSize.height - 45)
             )
         }
 
