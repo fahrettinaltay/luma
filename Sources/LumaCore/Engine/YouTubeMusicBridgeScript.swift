@@ -5,6 +5,36 @@ import Foundation
 public enum YouTubeMusicBridgeScript {
     public static let messageHandlerName = "lumaPlayer"
 
+    /// Injected at document start before YouTube Music initializes its MediaSession.
+    /// Suppresses `seekforward` / `seekbackward` handlers so macOS Control Center always displays
+    /// Track Skip (Previous / Next) controls instead of 10-second podcast seek buttons.
+    public static let documentStartSource: String = #"""
+    (function() {
+      if (window.__lumaEarlyInstalled) return;
+      window.__lumaEarlyInstalled = true;
+
+      if (typeof MediaSession !== 'undefined' && MediaSession.prototype && MediaSession.prototype.setActionHandler) {
+        const originalSetActionHandler = MediaSession.prototype.setActionHandler;
+        window.__lumaOriginalSetActionHandler = originalSetActionHandler;
+
+        MediaSession.prototype.setActionHandler = function(action, handler) {
+          if (action === 'seekforward' || action === 'seekbackward') {
+            return originalSetActionHandler.call(this, action, null);
+          }
+          if (!window.__lumaSettingMediaSession && window.__luma && (
+            action === 'play' ||
+            action === 'pause' ||
+            action === 'nexttrack' ||
+            action === 'previoustrack'
+          )) {
+            return;
+          }
+          return originalSetActionHandler.call(this, action, handler);
+        };
+      }
+    })();
+    """#
+
     public static let source: String = #"""
     (function() {
       if (window.__lumaInstalled) return;
@@ -266,6 +296,10 @@ public enum YouTubeMusicBridgeScript {
 
       function bindMediaSessionHandlers() {
         if (!navigator.mediaSession || !navigator.mediaSession.setActionHandler) return;
+        const setHandler = window.__lumaOriginalSetActionHandler
+          ? (action, fn) => window.__lumaOriginalSetActionHandler.call(navigator.mediaSession, action, fn)
+          : (action, fn) => navigator.mediaSession.setActionHandler(action, fn);
+
         const handlers = {
           play: () => window.__luma.play(),
           pause: () => window.__luma.pause(),
@@ -273,11 +307,18 @@ public enum YouTubeMusicBridgeScript {
           previoustrack: () => window.__luma.previous(),
           seekto: (details) => {
             if (details && isFinite(details.seekTime)) window.__luma.seek(details.seekTime);
-          }
+          },
+          seekforward: null,
+          seekbackward: null
         };
-        Object.keys(handlers).forEach((action) => {
-          try { navigator.mediaSession.setActionHandler(action, handlers[action]); } catch (_) {}
-        });
+        window.__lumaSettingMediaSession = true;
+        try {
+          Object.keys(handlers).forEach((action) => {
+            try { setHandler(action, handlers[action]); } catch (_) {}
+          });
+        } finally {
+          window.__lumaSettingMediaSession = false;
+        }
       }
 
       setInterval(() => {

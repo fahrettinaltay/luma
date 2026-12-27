@@ -15,11 +15,17 @@ public final class YouTubeMusicEngine: NSObject, MusicPlayerControlling, WKNavig
 
     public override init() {
         let contentController = WKUserContentController()
+        let earlyScript = WKUserScript(
+            source: YouTubeMusicBridgeScript.documentStartSource,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
         let script = WKUserScript(
             source: YouTubeMusicBridgeScript.source,
             injectionTime: .atDocumentEnd,
             forMainFrameOnly: true
         )
+        contentController.addUserScript(earlyScript)
         contentController.addUserScript(script)
 
         let config = WKWebViewConfiguration()

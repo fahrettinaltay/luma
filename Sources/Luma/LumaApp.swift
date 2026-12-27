@@ -45,11 +45,14 @@ struct LumaApp {
         engine = liveEngine
         webView = liveEngine.webView
 
+        // WKWebView natively publishes a macOS MediaRemote / Control Center session via
+        // navigator.mediaSession. Disabling the duplicate MPNowPlayingInfoCenter bridge in
+        // live WebKit mode prevents Luma from appearing twice in macOS Control Center.
         let viewModel = PlayerViewModel(
             engine: engine,
             preferences: preferences,
             loginItems: loginItems,
-            enableNowPlaying: true
+            enableNowPlaying: false
         )
 
         let delegate = AppDelegate(

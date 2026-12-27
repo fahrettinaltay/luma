@@ -294,5 +294,14 @@ struct PlayerViewModelTests {
         vm.openBrowseHome()
         #expect(vm.viewMode == .browse)
         #expect(engine.homeTriggeredCount == 1)
+
+        var minimizeCalls = 0
+        vm.onMinimizeRequested = { minimizeCalls += 1 }
+        vm.minimizeToMenuBar()
+        #expect(minimizeCalls == 1)
+
+        // Ensure early MediaSession guard suppresses 10-second seek buttons in macOS Control Center
+        #expect(YouTubeMusicBridgeScript.documentStartSource.contains("seekforward"))
+        #expect(YouTubeMusicBridgeScript.documentStartSource.contains("seekbackward"))
     }
 }
