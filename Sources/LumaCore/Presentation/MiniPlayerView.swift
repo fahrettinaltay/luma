@@ -42,8 +42,11 @@ public struct MiniPlayerView: View {
                     .shadow(color: Color.black.opacity(0.45), radius: 14, x: 0, y: 8)
                     .scaleEffect(viewModel.state.isPlaying ? 1.0 : 0.94)
                     .animation(.spring(response: 0.36, dampingFraction: 0.78), value: viewModel.state.isPlaying)
+                    .id(viewModel.state.artworkURL ?? "artwork")
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
             } else {
                 idleArtworkPlaceholder
+                    .transition(.opacity)
             }
 
             if let toast = viewModel.feedbackToast {
@@ -70,6 +73,7 @@ public struct MiniPlayerView: View {
                 .padding(.bottom, 8)
             }
         }
+        .animation(.easeInOut(duration: 0.32), value: viewModel.state.artworkURL)
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: viewModel.feedbackToast)
         .frame(height: 168)
         .onTapGesture {
@@ -146,7 +150,7 @@ public struct MiniPlayerView: View {
                     .frame(width: 28, height: 28)
                     .background(Circle().fill(Color.white.opacity(0.08)))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileScaleButtonStyle(pressedScale: 0.88))
             .help(viewModel.state.isLiked ? "Liked" : "Like song")
             .disabled(!viewModel.state.hasTrack)
             .opacity(viewModel.state.hasTrack ? 1 : 0.4)
@@ -243,7 +247,7 @@ public struct MiniPlayerView: View {
                     .foregroundStyle(.white.opacity(0.92))
                     .frame(width: 36, height: 36)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileScaleButtonStyle(pressedScale: 0.86))
             .help("Previous Track")
 
             Button(action: viewModel.playPause) {
@@ -251,15 +255,17 @@ public struct MiniPlayerView: View {
                     Circle()
                         .fill(Color.white)
                         .frame(width: 48, height: 48)
+                        .shadow(color: viewModel.ambientColor.swiftUIColor.opacity(0.35), radius: 12, x: 0, y: 4)
                         .shadow(color: Color.black.opacity(0.32), radius: 10, x: 0, y: 4)
 
                     Image(systemName: viewModel.state.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(Color.black.opacity(0.9))
                         .offset(x: viewModel.state.isPlaying ? 0 : 1.5)
+                        .animation(.easeOut(duration: 0.14), value: viewModel.state.isPlaying)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileScaleButtonStyle(pressedScale: 0.90))
             .help(viewModel.state.isPlaying ? "Pause" : "Play")
 
             Button(action: viewModel.nextTrack) {
@@ -268,7 +274,7 @@ public struct MiniPlayerView: View {
                     .foregroundStyle(.white.opacity(0.92))
                     .frame(width: 36, height: 36)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileScaleButtonStyle(pressedScale: 0.86))
             .help("Next Track")
 
             Button(action: viewModel.cycleRepeat) {

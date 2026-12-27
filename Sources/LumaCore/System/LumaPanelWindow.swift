@@ -116,11 +116,12 @@ public enum PanelGeometry {
 /// and like a draggable always-on-top mini-player when pinned.
 public final class LumaPanelWindow: NSPanel {
     public var onEscapePressed: (() -> Void)?
+    public var onMinimizePressed: (() -> Void)?
 
     public init(contentRect: NSRect) {
         super.init(
             contentRect: contentRect,
-            styleMask: [.borderless, .fullSizeContentView],
+            styleMask: [.borderless, .fullSizeContentView, .resizable],
             backing: .buffered,
             defer: false
         )
@@ -130,7 +131,7 @@ public final class LumaPanelWindow: NSPanel {
         hasShadow = true
         isMovableByWindowBackground = false
         hidesOnDeactivate = false
-        animationBehavior = .utilityWindow
+        animationBehavior = .none
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
     }
@@ -160,17 +161,13 @@ public final class LumaPanelWindow: NSPanel {
     public func configureMode(_ mode: PlayerViewMode, visibleFrame: CGRect? = nil) {
         switch mode {
         case .mini:
-            if styleMask.contains(.resizable) {
-                styleMask.remove(.resizable)
-            }
+            // Keep `.resizable` in styleMask permanently to avoid WindowServer style reconfiguration
+            // stalls when switching Mini <-> Browse; locking min/max sizes prevents user resizing in Mini mode.
             minSize = mode.panelSize
             contentMinSize = mode.panelSize
             maxSize = mode.panelSize
             contentMaxSize = mode.panelSize
         case .browse:
-            if !styleMask.contains(.resizable) {
-                styleMask.insert(.resizable)
-            }
             let screenBounds = visibleFrame
                 ?? screen?.visibleFrame
                 ?? NSScreen.main?.visibleFrame
@@ -198,16 +195,79 @@ public final class LumaPanelWindow: NSPanel {
         super.keyDown(with: event)
     }
 
-    public func morphFrame(to targetFrame: NSRect, animated: Bool) {
+    public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags == .command, let chars = event.charactersIgnoringModifiers?.lowercased() {
+            if chars == "m" || chars == "w" {
+                onMinimizePressed?()
+                return true
+            }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    /// Smoothly reveals the panel sliding gently down from the menu bar with fade-in.
+    public func presentAnimated(
+        to targetFrame: NSRect,
+        slideDistance: CGFloat = 10,
+        completion: (() -> Void)? = nil
+    ) {
+        let startFrame = targetFrame.offsetBy(dx: 0, dy: slideDistance)
+        setFrame(startFrame, display: true)
+        alphaValue = 0.0
+        makeKeyAndOrderFront(nil)
+
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.22
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1.0, 0.3, 1.0)
+            ctx.allowsImplicitAnimation = true
+            animator().setFrame(targetFrame, display: true)
+            animator().alphaValue = 1.0
+        }, completionHandler: {
+            Task { @MainActor in
+                completion?()
+            }
+        })
+    }
+
+    /// Smoothly tucks the panel back up toward the menu bar with fade-out.
+    public func dismissAnimated(
+        slideDistance: CGFloat = 10,
+        completion: @escaping @MainActor () -> Void
+    ) {
+        let endFrame = frame.offsetBy(dx: 0, dy: slideDistance)
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.16
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0.0, 0.85, 1.0)
+            ctx.allowsImplicitAnimation = true
+            animator().setFrame(endFrame, display: true)
+            animator().alphaValue = 0.0
+        }, completionHandler: {
+            Task { @MainActor in
+                completion()
+            }
+        })
+    }
+
+    public func morphFrame(
+        to targetFrame: NSRect,
+        animated: Bool,
+        completion: (@MainActor () -> Void)? = nil
+    ) {
         if animated {
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.20
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.24
                 ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
                 ctx.allowsImplicitAnimation = true
-                animator().setFrame(targetFrame, display: true)
-            }
+                animator().setFrame(targetFrame, display: false)
+            }, completionHandler: {
+                Task { @MainActor in
+                    completion?()
+                }
+            })
         } else {
             setFrame(targetFrame, display: true)
+            completion?()
         }
     }
 }

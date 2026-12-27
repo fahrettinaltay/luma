@@ -15,6 +15,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private var panel: LumaPanelWindow?
     private var statusBarController: StatusBarController?
     private var globalClickMonitor: Any?
+    private var isPanelPresented = false
+    private var presentationToken = 0
+    private var morphToken = 0
 
     public init(
         viewModel: PlayerViewModel,
@@ -77,7 +80,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         panel.configureMode(viewModel.viewMode)
         panel.onEscapePressed = { [weak self] in
             guard let self, !self.viewModel.isPinned else { return }
-            self.hidePanel()
+            self.hidePanel(animated: true)
+        }
+        panel.onMinimizePressed = { [weak self] in
+            self?.hidePanel(animated: true)
         }
 
         let rootView = LumaPopoverView(viewModel: viewModel, webView: webView)
@@ -108,7 +114,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     private func bindViewModel() {
         viewModel.onViewModeChanged = { [weak self] mode in
-            self?.resizePanel(for: mode, animated: false)
+            self?.resizePanel(for: mode, animated: true)
         }
 
         viewModel.onPinStateChanged = { [weak self] pinned in
@@ -119,13 +125,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
                 if let frame = self.panel?.frame {
                     self.preferences.lastFloatingOrigin = frame.origin
                 }
-            } else if self.panel?.isVisible == true {
+            } else if self.isPanelPresented {
                 self.installGlobalClickMonitor()
             }
         }
 
         viewModel.onMenuBarDisplayChanged = { [weak self] in
             self?.statusBarController?.updateAppearance()
+        }
+
+        viewModel.onMinimizeRequested = { [weak self] in
+            self?.hidePanel(animated: true)
         }
 
         viewModel.onQuitRequested = {
@@ -140,33 +150,58 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     // MARK: - Panel Visibility & Positioning
 
     public func togglePanel() {
-        guard let panel else { return }
-        if panel.isVisible {
-            hidePanel()
+        if isPanelPresented {
+            hidePanel(animated: true)
         } else {
-            showPanel()
+            showPanel(animated: true)
         }
     }
 
-    public func showPanel() {
+    public func showPanel(animated: Bool = true) {
         guard let panel else { return }
+        presentationToken += 1
+        isPanelPresented = true
+
         let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
         let visibleFrame = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         let targetSize = resolvedSize(for: viewModel.viewMode, visibleFrame: visibleFrame)
         let targetFrame = computeInitialFrame(for: targetSize)
-        panel.setFrame(targetFrame, display: true)
+
         panel.configureMode(viewModel.viewMode, visibleFrame: visibleFrame)
         NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
+
+        if animated {
+            panel.presentAnimated(to: targetFrame)
+        } else {
+            panel.alphaValue = 1.0
+            panel.setFrame(targetFrame, display: true)
+            panel.makeKeyAndOrderFront(nil)
+        }
 
         if !viewModel.isPinned {
             installGlobalClickMonitor()
         }
     }
 
-    public func hidePanel() {
-        panel?.orderOut(nil)
+    public func hidePanel(animated: Bool = true) {
+        guard let panel else { return }
+        guard isPanelPresented || panel.isVisible else { return }
+
+        presentationToken += 1
+        let token = presentationToken
+        isPanelPresented = false
         removeGlobalClickMonitor()
+
+        if animated {
+            panel.dismissAnimated { [weak self, weak panel] in
+                guard let self, let panel, token == self.presentationToken else { return }
+                panel.orderOut(nil)
+                panel.alphaValue = 1.0
+            }
+        } else {
+            panel.orderOut(nil)
+            panel.alphaValue = 1.0
+        }
     }
 
     private func resolvedSize(for mode: PlayerViewMode, visibleFrame: CGRect) -> CGSize {
@@ -200,10 +235,28 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             )
         }
 
+        morphToken += 1
+        let token = morphToken
+        let shouldAnimate = animated && isPanelPresented && panel.isVisible
+
+        if mode == .browse {
+            // Pre-size WKWebView before expanding so it never reflows or hitches when revealed.
+            viewModel.targetBrowseContentSize = CGSize(
+                width: targetSize.width,
+                height: max(420, targetSize.height - 46)
+            )
+        }
+
+        if shouldAnimate {
+            viewModel.isMorphingWindow = true
+        }
         panel.unlockBoundsForMorph()
-        panel.morphFrame(to: targetFrame, animated: animated)
-        panel.configureMode(mode, visibleFrame: visibleFrame)
-        panel.invalidateShadow()
+        panel.morphFrame(to: targetFrame, animated: shouldAnimate) { [weak self, weak panel] in
+            guard let self, let panel, token == self.morphToken else { return }
+            panel.configureMode(mode, visibleFrame: visibleFrame)
+            panel.invalidateShadow()
+            self.viewModel.isMorphingWindow = false
+        }
     }
 
     private func computeInitialFrame(for size: CGSize) -> CGRect {
@@ -249,7 +302,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 
     public func windowDidResize(_ notification: Notification) {
-        guard viewModel.viewMode == .browse, let size = panel?.frame.size else { return }
+        guard !viewModel.isMorphingWindow,
+              viewModel.viewMode == .browse,
+              let size = panel?.frame.size else { return }
         guard size.width >= PanelGeometry.browseMinSize.width,
               size.height >= PanelGeometry.browseMinSize.height
         else { return }

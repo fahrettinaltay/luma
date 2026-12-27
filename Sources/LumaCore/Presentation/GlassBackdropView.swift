@@ -5,28 +5,38 @@ import SwiftUI
 public struct VisualEffectGlassView: NSViewRepresentable {
     public let material: NSVisualEffectView.Material
     public let blendingMode: NSVisualEffectView.BlendingMode
+    public let isActive: Bool
 
     public init(
         material: NSVisualEffectView.Material = .hudWindow,
-        blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+        blendingMode: NSVisualEffectView.BlendingMode = .behindWindow,
+        isActive: Bool = true
     ) {
         self.material = material
         self.blendingMode = blendingMode
+        self.isActive = isActive
     }
 
     public func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.material = material
         view.blendingMode = blendingMode
-        view.state = .active
+        view.state = isActive ? .active : .inactive
         view.appearance = NSAppearance(named: .darkAqua)
         return view
     }
 
     public func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        nsView.material = material
-        nsView.blendingMode = blendingMode
-        nsView.state = .active
+        if nsView.material != material {
+            nsView.material = material
+        }
+        if nsView.blendingMode != blendingMode {
+            nsView.blendingMode = blendingMode
+        }
+        let targetState: NSVisualEffectView.State = isActive ? .active : .inactive
+        if nsView.state != targetState {
+            nsView.state = targetState
+        }
     }
 }
 
@@ -34,15 +44,21 @@ public struct VisualEffectGlassView: NSViewRepresentable {
 public struct AmbientGlassBackdrop: View {
     public let accent: AmbientColor
     public let intensity: Double
+    public let isBlurActive: Bool
 
-    public init(accent: AmbientColor, intensity: Double = 1.0) {
+    public init(accent: AmbientColor, intensity: Double = 1.0, isBlurActive: Bool = true) {
         self.accent = accent
         self.intensity = intensity
+        self.isBlurActive = isBlurActive
     }
 
     public var body: some View {
         ZStack {
-            VisualEffectGlassView(material: .hudWindow, blendingMode: .behindWindow)
+            VisualEffectGlassView(
+                material: .hudWindow,
+                blendingMode: .behindWindow,
+                isActive: isBlurActive
+            )
 
             Color.black.opacity(0.46)
 

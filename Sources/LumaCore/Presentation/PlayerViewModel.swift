@@ -36,6 +36,8 @@ public final class PlayerViewModel: ObservableObject {
 
     @Published public var isScrubbing: Bool = false
     @Published public var scrubTime: Double = 0
+    @Published public var isMorphingWindow: Bool = false
+    @Published public var targetBrowseContentSize: CGSize?
     @Published public private(set) var feedbackToast: String?
     @Published public private(set) var shufflePulseActive: Bool = false
     @Published public private(set) var availableUpdate: ReleaseInfo?
@@ -43,6 +45,7 @@ public final class PlayerViewModel: ObservableObject {
     public var onViewModeChanged: ((PlayerViewMode) -> Void)?
     public var onPinStateChanged: ((Bool) -> Void)?
     public var onMenuBarDisplayChanged: (() -> Void)?
+    public var onMinimizeRequested: (() -> Void)?
     public var onQuitRequested: (() -> Void)?
     public var onCheckForUpdatesRequested: (() -> Void)?
 
@@ -219,6 +222,10 @@ public final class PlayerViewModel: ObservableObject {
 
     public func togglePin() {
         isPinned.toggle()
+    }
+
+    public func minimizeToMenuBar() {
+        onMinimizeRequested?()
     }
 
     public func requestQuit() {
